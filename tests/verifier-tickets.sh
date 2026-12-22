@@ -14,8 +14,8 @@
 #
 # Dans l'ordre :
 #   0. un APP_SECRET vide ou égal à celui de dev : la prod refuse de démarrer ; la prod est bien la prod ;
-#   1. la protection CSRF de la connexion refuse un envoi sans Origin ; dix connexions de suite (cinq de Chloé, cinq de
-#      David, dix sessions) ne sont pas freinées : seuls les échecs comptent pour login_throttling ;
+#   1. la protection CSRF de la connexion refuse un envoi sans Origin ; douze connexions de suite (cinq de Chloé, cinq de
+#      David, dix sessions, puis celles d'Alice et de Bob) ne sont pas freinées : seuls les échecs comptent pour login_throttling ;
 #   2. Alice ouvre un ticket ; dix sessions le prennent en même temps (curl --parallel) : une seule ligne d'historique,
 #      un seul agent, neuf refus ; répété ESSAIS_PRISES fois (3 par défaut) sur des tickets neufs ;
 #   3. un email à Alice dans Mailpit, un seul (deux lectures, à quelques secondes d'écart) ; le lien de l'email mène à la
@@ -345,7 +345,7 @@ statut="$(curl --silent --show-error --max-time 30 --cookie "$dossier/csrf" --co
 get "$dossier/csrf" /tickets
 verifier "envoi de la connexion sans Origin : pas de session" "302 /connexion" "$statut $(emplacement)"
 
-# Dix sessions, dix connexions de suite depuis la même adresse : seuls les échecs comptent pour login_throttling.
+# Douze connexions de suite (dix sessions, puis celles d'Alice et de Bob) depuis la même adresse : seuls les échecs comptent pour login_throttling.
 for numero in 1 2 3 4 5; do
   connecter "$dossier/chloe$numero" chloe@example.com
   connecter "$dossier/david$numero" david@example.com

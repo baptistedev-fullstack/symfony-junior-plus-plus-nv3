@@ -88,13 +88,16 @@ class TransitionTest extends TicketWebTestCase
         yield 'répondre à la place du demandeur' => ['chloe@example.com', 'L\'imprimante du 2e étage n\'imprime plus', 'answer', 'Seul le demandeur peut faire cette action.'];
         yield 'clore un ticket non résolu' => ['alice@example.com', 'Demande d\'un second écran', 'close', 'Ce ticket est « En cours » : cette action n\'est plus possible.'];
         yield 'annuler un ticket pris' => ['alice@example.com', 'Demande d\'un second écran', 'cancel', 'Ce ticket est « En cours »'];
+        // Chloé est agent : le voter l'autoriserait. Seule la règle du propre ticket de TicketGuard la refuse.
+        yield 'prendre son propre ticket, agent' => ['chloe@example.com', 'Ticket ouvert par une agente', 'take', 'Vous ne pouvez pas traiter votre propre demande.', true];
     }
 
     #[DataProvider('forbiddenActions')]
-    public function testAHandMadeRequestIsRefusedWithTheReason(string $email, string $title, string $transition, string $message): void
+    public function testAHandMadeRequestIsRefusedWithTheReason(string $email, string $title, string $transition, string $message, bool $createdByTheUser = false): void
     {
         $this->logIn($email);
-        $id = $this->ticketIdByTitle($title);
+        // Aucun ticket des données de démonstration n'est à la fois nouveau et ouvert par un agent : on le crée.
+        $id = $createdByTheUser ? $this->createTicket($email, TicketStatus::New, title: $title) : $this->ticketIdByTitle($title);
         $before = $this->statusOf($id);
         $events = $this->eventCount($id);
         $token = $this->tokenFromAnyTicket($email);

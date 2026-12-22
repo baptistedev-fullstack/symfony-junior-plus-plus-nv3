@@ -40,8 +40,9 @@ final readonly class TicketNotifier
     }
 
     /**
-     * Qui prévenir : le demandeur quand un agent agit (prise, question, résolution), l'agent quand le demandeur agit
-     * (réponse, réouverture, clôture), personne pour une annulation. Jamais l'auteur de l'action.
+     * Qui prévenir : le demandeur quand un agent agit (prise, question, résolution), l'agent du ticket pour une réponse, une
+     * réouverture ou une clôture (même quand un responsable clôt : le demandeur n'est alors pas prévenu), personne pour
+     * une annulation. Jamais l'auteur de l'action.
      * Le handler d'email s'en sert aussi : la règle n'existe qu'ici.
      */
     public static function recipientOf(TicketEvent $line): ?Member
