@@ -17,15 +17,15 @@ docker  ─┘
 | Étape | Commande | Ce qu'elle attrape | Vu à la main |
 |---|---|---|---|
 | Valider | `composer validate --strict` | un `composer.json` mal formé | `./composer.json is valid` |
-| Linter YAML | `php bin/console lint:yaml config` | une erreur de syntaxe dans la configuration | 19 fichiers valides |
-| Linter Twig | `php bin/console lint:twig templates` | une erreur de syntaxe dans un gabarit | 11 fichiers valides |
+| Linter YAML | `php bin/console lint:yaml config` | une erreur de syntaxe dans la configuration | tous valides |
+| Linter Twig | `php bin/console lint:twig templates` | une erreur de syntaxe dans un gabarit | tous valides |
 | Linter le conteneur | `php bin/console lint:container` | un service dont les arguments ne correspondent pas à leur type | OK |
-| Style | `vendor/bin/php-cs-fixer fix --dry-run --diff` | un fichier mal formaté (sans le corriger) | 0 fichier à corriger sur 63 |
+| Style | `vendor/bin/php-cs-fixer fix --dry-run --diff` | un fichier mal formaté (sans le corriger) | aucun fichier à corriger |
 | Chauffer le cache de test | `APP_ENV=test php bin/console cache:warmup` | construit le conteneur que PHPStan lit | OK |
 | Analyse | `vendor/bin/phpstan analyse --no-progress --memory-limit=512M` | des types faux, des méthodes inexistantes (niveau 8) | No errors |
 | Base de test | `doctrine:database:create --env=test --if-not-exists`, puis `doctrine:migrations:migrate --env=test --no-interaction` | la base `app_test` | créée, migrée |
 | Schéma | `php bin/console doctrine:schema:validate --env=test` | un écart entre les entités et la vraie base | « in sync » |
-| Tests | `php bin/phpunit --coverage-clover var/coverage/clover.xml` | tout ce qui précède dans la [fiche 8](formations/08-tester-un-processus.md) | 527 tests, 3 339 assertions, sans avertissement |
+| Tests | `php bin/phpunit --coverage-clover var/coverage/clover.xml` | tout ce qui précède dans la [fiche 8](formations/08-tester-un-processus.md) | tous verts, sans avertissement ni dépréciation (527 tests à la dernière mesure) |
 | Seuil | `php tests/verifier-couverture.php var/coverage/clover.xml 90` | une couverture sous 90 % | 386 lignes couvertes sur 418, soit 92,34 % |
 | Audit | `composer audit` | une faille connue dans une dépendance | « No security vulnerability advisories found. » |
 

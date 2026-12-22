@@ -104,7 +104,7 @@ denied | Seul un agent peut faire cette action.
 326a1e9c-0c12-11e8-ba89-0ed5f89f718b | The expression blocks the transition.
 ```
 
-La première ligne vient de `TicketGuard` : un code du projet, une phrase en français. La seconde vient de l'expression : un code généré, et un message **anglais fixe**, le même pour toutes les gardes en expression. Une expression ne peut pas dire pourquoi elle refuse. Elle ne peut pas non plus recevoir un service, ni écrire une phrase différente selon le cas. C'est pourquoi les droits sont dans un voter appelé par un écouteur.
+La première ligne vient de `TicketGuard` : un code du projet, une phrase en français. La seconde vient de l'expression : un code généré, et un message **anglais fixe**, le même pour toutes les gardes en expression. Une expression ne peut pas dire pourquoi elle refuse. Sans configuration supplémentaire, elle ne reçoit que les variables que le composant lui donne (`subject`, `auth_checker` et celles de la sécurité : `GuardListener.php`) ; le CHANGELOG 8.2 permet de lui brancher son propre `ExpressionLanguage`, ce que ce projet n'essaie pas. Elle ne dit pas non plus de phrase différente selon le cas. C'est pourquoi les droits sont dans un voter appelé par un écouteur.
 
 ### Comparer deux membres : `Member::is()`
 

@@ -59,7 +59,7 @@ Mesuré dans ce projet, en remplaçant `refresh($ticket, LockMode::PESSIMISTIC_W
 | sans verrou | 10 échecs : `{"un":{"result":"ok"},"deux":{"result":"ok"}}` (les deux « ont pris » le ticket) |
 | avec verrou | 10 réussites : un `ok`, un `refused`, une seule ligne d'historique, un seul message |
 
-Le script `tests/verifier-tickets.sh`, qui joue la même course sur le site de production (deux requêtes simultanées de deux agents), donne sans verrou 6 échecs sur 6 en trois tentatives, et avec verrou 10 réussites sur 10. Sans verrou, avec **une seule** tentative, il a échoué 8 fois sur 10 : deux lancements ont donc donné un résultat correct sans verrou. Une course est une probabilité, pas une certitude : c'est la raison de la barrière du test, et celle des trois tentatives du script.
+Le script `tests/verifier-tickets.sh`, qui joue la même course sur le site de production (dix requêtes simultanées, cinq de chaque agent, par dix sessions), donne sans verrou 6 échecs sur 6 en trois tentatives, et avec verrou 10 réussites sur 10. Sans verrou, avec **une seule** tentative, il a échoué 8 fois sur 10 : deux lancements ont donc donné un résultat correct sans verrou. Une course est une probabilité, pas une certitude : c'est la raison de la barrière du test, et celle des trois tentatives du script.
 
 Ce que ce test ne prouve **pas** : il ouvre lui-même la transaction autour du bureau. Il passerait donc aussi sans celle de `TicketDesk`, qui est vérifiée par `TicketDeskTest`. Le commentaire en tête de `apply-in-process.php` le dit.
 
@@ -71,7 +71,7 @@ La longueur du commentaire est comptée en **caractères** : `COMMENT_MAX_LENGTH
 
 ### Un refus ferme l'EntityManager
 
-Un refus est une exception levée **dans** `wrapInTransaction()`. Doctrine en tire la conséquence : après l'annulation, **il ferme l'EntityManager** (`close()`), pour ne pas laisser travailler un gestionnaire dont l'état en mémoire n'est plus sûr. Mesuré avec une panne simulée après le changement :
+Un refus est une exception levée **dans** `wrapInTransaction()`. Doctrine en tire la conséquence : **il ferme l'EntityManager** (`close()`, appelé avant l'annulation de la transaction dans le `finally`), pour ne pas laisser travailler un gestionnaire dont l'état en mémoire n'est plus sûr. Mesuré avec une panne simulée après le changement :
 
 - l'exception est levée, et l'EntityManager est fermé (`isOpen()` vaut `false`) ;
 - l'objet `Ticket` en mémoire dit `open`, alors que la base dit `new` : l'objet n'est plus celui de la base ;
@@ -92,7 +92,7 @@ try {
 }
 ```
 
-Dans un processus qui sert plusieurs requêtes (FrankenPHP, un worker), Symfony remet l'EntityManager à zéro entre deux requêtes ; `testTheDeskWorksAgainOnceTheEntityManagerIsReset` simule ce que fait le noyau (`resetManager()`) et vérifie qu'un nouveau changement marche ensuite.
+Dans un processus qui sert plusieurs requêtes (FrankenPHP, un worker), Symfony remet les services à zéro entre deux requêtes, dont l'EntityManager (déduit du fonctionnement du noyau, non mesuré ici ; le script de production joue pourtant un refus suivi d'une requête réussie sur le même processus) ; `testTheDeskWorksAgainOnceTheEntityManagerIsReset` simule ce que fait le noyau (`resetManager()`) et vérifie qu'un nouveau changement marche ensuite.
 
 ### Le commentaire tapé et un refus
 

@@ -223,12 +223,17 @@ final class DocsConsistencyTest extends KernelTestCase
         }
 
         self::assertSame($expected, $documented, 'Le tableau de docs/diagramme.md doit lister les transitions du workflow, dans l\'ordre, avec leurs états.');
+        // « obligatoire » vient de TicketDesk::COMMENT_REQUIRED. « aucun » et « facultatif » n'ont pas de constante : TicketDesk
+        // accepte un commentaire partout, et c'est TicketController::actions() qui n'affiche pas de zone pour « take ». Ces deux
+        // colonnes sont donc comparées à une liste écrite ICI, dans le test.
+        $noTextArea = [TicketWorkflow::TAKE];
         foreach ($comments as $name => $comment) {
-            self::assertSame(
-                \in_array($name, TicketDesk::COMMENT_REQUIRED, true),
-                'obligatoire' === $comment,
-                sprintf('Le commentaire de « %s » est « %s » dans la doc : TicketDesk::COMMENT_REQUIRED dit autre chose.', $name, $comment),
-            );
+            $expectedComment = match (true) {
+                \in_array($name, TicketDesk::COMMENT_REQUIRED, true) => 'obligatoire',
+                \in_array($name, $noTextArea, true) => 'aucun',
+                default => 'facultatif',
+            };
+            self::assertSame($expectedComment, $comment, sprintf('Le commentaire de « %s » est « %s » dans la doc, attendu « %s ».', $name, $comment, $expectedComment));
         }
 
         $states = $definition->getPlaces();
@@ -307,15 +312,24 @@ final class DocsConsistencyTest extends KernelTestCase
             }
         }
 
-        // Le worker s'arrête sans la table messenger_messages : la base, les migrations, puis le worker.
-        $database = strpos($readme, 'docker compose up -d --build --wait database app mailer');
-        $migrations = strpos($readme, 'doctrine:migrations:migrate --no-interaction');
-        $worker = strpos($readme, 'docker compose up -d --wait worker');
-        self::assertIsInt($database);
-        self::assertIsInt($migrations);
-        self::assertIsInt($worker);
-        self::assertLessThan($migrations, $database);
-        self::assertLessThan($worker, $migrations);
+        // Le worker s'arrête sans la table messenger_messages : la base, les migrations, puis le worker, dans CHAQUE section.
+        $sections = [
+            'Démarrage avec Docker' => ['docker compose up -d --build --wait database app mailer', 'doctrine:migrations:migrate --no-interaction', 'docker compose up -d --wait worker'],
+            'Démarrage avec la Symfony CLI' => ['docker compose up -d --wait database mailer', 'doctrine:migrations:migrate --no-interaction', 'messenger:consume async'],
+        ];
+        foreach ($sections as $title => $commands) {
+            $start = strpos($readme, "\n## ".$title);
+            self::assertIsInt($start, sprintf('Le README doit avoir la section « %s ».', $title));
+            $end = strpos($readme, "\n## ", $start + 1);
+            $section = substr($readme, $start, false === $end ? null : $end - $start);
+            $previous = -1;
+            foreach ($commands as $command) {
+                $position = strpos($section, $command);
+                self::assertIsInt($position, sprintf('La section « %s » doit contenir « %s ».', $title, $command));
+                self::assertGreaterThan($previous, $position, sprintf('Dans « %s », « %s » vient trop tôt.', $title, $command));
+                $previous = $position;
+            }
+        }
     }
 
     /**

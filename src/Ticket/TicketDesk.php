@@ -16,8 +16,9 @@ use Symfony\Component\Workflow\TransitionBlocker;
  * qui a laissé sa page ouverte est refusé avec l'état actuel, et de deux agents simultanés, un seul passe.
  * L'historique et le message d'email (voir TicketHistory et TicketNotifier) sont écrits dans la même transaction.
  *
- * Un refus est décidé dans wrapInTransaction() : l'EntityManager est fermé ensuite, et le ticket garde en mémoire un état
- * qui n'est plus celui de la base. Rediriger vers la page du ticket, sans rien relire dans la même requête.
+ * Un refus est décidé dans wrapInTransaction() : l'EntityManager est fermé ensuite. Un refus avant apply() laisse le ticket
+ * tel que refresh() l'a relu ; seul un échec après apply() laisse en mémoire un état qui n'est plus celui de la base.
+ * Dans les deux cas : rediriger vers la page du ticket, sans rien relire dans la même requête.
  */
 final readonly class TicketDesk
 {

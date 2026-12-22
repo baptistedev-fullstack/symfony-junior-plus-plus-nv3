@@ -91,7 +91,7 @@ Mesuré sur la pile Docker de ce projet, en arrêtant Mailpit (`docker compose s
 - le worker écrit « Sending for retry #1 using 10212 ms delay », puis « retry #2 using 27901 ms delay », avec l'erreur « Connection could not be established with host "mailer" » ;
 - après `docker compose start mailer`, l'email arrive à la tentative suivante : Mailpit contient un message pour le demandeur, et la table `messenger_messages` est vide.
 
-La file `failed` a sa propre stratégie (`max_retries: 1000000`, 60 s) : par défaut, un message rejoué depuis `failed` y serait supprimé après trois essais, et rejouer pendant une panne perdrait des emails. Elle n'est **pas signée** (pas de `sign: true`) : après un changement d'`APP_SECRET`, Messenger refuserait la signature des messages gardés. Ils ne contiennent qu'un identifiant.
+La file `failed` a sa propre stratégie (`max_retries: 1000000`, 60 s) : par défaut, un message rejoué depuis `failed` y serait supprimé après trois essais, et rejouer pendant une panne perdrait des emails. Elle n'est **pas signée** (pas de `sign: true`) : si elle l'était, après un changement d'`APP_SECRET`, Messenger refuserait la signature des messages gardés. Ils ne contiennent qu'un identifiant.
 
 Pour la regarder : `php bin/console messenger:failed:show`, puis `messenger:failed:retry` ou `messenger:failed:remove`.
 
@@ -112,11 +112,11 @@ Symfony 8.2 ajoute aussi une option `rate_limiter` sur les transports du **Maile
 
 ### La limite des envois
 
-Cette limite est **comptée par conteneur**. L'état du seau est gardé dans `cache.rate_limiter` (un cache sur fichiers, dans `var/`), et le verrou qui le protège (`lock.factory`, avec `LOCK_DSN=flock` dans `.env`) est lui aussi un verrou sur fichiers : deux workers lancés dans **deux conteneurs** ont chacun leur `var/` (voir [compose.override.yaml](../../compose.override.yaml)) et chacun leur compteur. Avec `docker compose up --scale worker=2`, la limite de 30 par minute vaut donc **pour chacun**, soit 60 en tout. Un seul worker, comme dans [compose.yaml](../../compose.yaml), la respecte. Partager un compteur entre conteneurs demanderait un cache et un verrou partagés (Redis, ou la base).
+**Déduit de la configuration, non reproduit** : aucun essai avec `--scale worker=2` n'a été fait. Ce qui suit se lit dans le code et les fichiers cités. La limite est **comptée par conteneur**. L'état du seau est gardé dans `cache.rate_limiter` (un cache sur fichiers, dans `var/`), et le verrou qui le protège (`lock.factory`, avec `LOCK_DSN=flock` dans `.env`) est lui aussi un verrou sur fichiers : deux workers lancés dans **deux conteneurs** ont chacun leur `var/` (voir [compose.override.yaml](../../compose.override.yaml)) et chacun leur compteur. Avec `docker compose up --scale worker=2`, la limite de 30 par minute vaut donc **pour chacun**, soit 60 en tout. Un seul worker, comme dans [compose.yaml](../../compose.yaml), la respecte. Partager un compteur entre conteneurs demanderait un cache et un verrou partagés (Redis, ou la base).
 
 ### Un email peut partir deux fois
 
-Messenger ne confirme (« acquitte ») un message **qu'après** que le handler a fini. Entre l'envoi de l'email et l'acquittement, il y a un court instant. Si le worker est tué à ce moment (arrêt brutal du conteneur, panne de la machine, manque de mémoire), le message est resté « en cours de traitement » dans la table. Il est **livré de nouveau** quand son délai de reprise est écoulé : `redeliver_timeout`, 3 600 secondes par défaut pour le transport Doctrine (`Connection.php` du paquet `symfony/doctrine-messenger`). Le destinataire reçoit alors **deux fois** le même email. Le projet ne le traite pas : le correctif demanderait de noter, côté base, qu'un email a été envoyé.
+**Déduit du code, non reproduit** : aucun worker n'a été tué pour l'essai. Messenger ne confirme (« acquitte ») un message **qu'après** que le handler a fini (`Worker::preAck()`, dans `symfony/messenger`). Entre l'envoi de l'email et l'acquittement, il y a un court instant. Si le worker est tué à ce moment (arrêt brutal du conteneur, panne de la machine, manque de mémoire), le message est resté « en cours de traitement » dans la table. Il est **livré de nouveau** quand son délai de reprise est écoulé : `redeliver_timeout`, 3 600 secondes par défaut pour le transport Doctrine (`Connection.php` du paquet `symfony/doctrine-messenger`). Le destinataire reçoit alors **deux fois** le même email. Le projet ne le traite pas : le correctif demanderait de noter, côté base, qu'un email a été envoyé.
 
 ### Aucun email à l'ouverture
 

@@ -60,7 +60,7 @@ Un membre ne voit que ses propres tickets. Un agent et un responsable voient tou
 
 1. Connectez-vous comme `chloe@example.com` : la liste montre tous les tickets. Ouvrez un ticket « Nouveau » et cliquez sur « Prendre le ticket ».
 2. Ouvrez Mailpit : un email est arrivé pour le demandeur. Il part du worker, quelques secondes après le clic.
-3. Connectez-vous comme le demandeur (par exemple `alice@example.com`) : la page du ticket montre l'historique, et l'action « Répondre » ou « Rouvrir le ticket », selon l'état.
+3. Connectez-vous comme le demandeur (par exemple `alice@example.com`) : la page du ticket montre l'historique, mais aucune action pour l'instant (le ticket est « En cours »). « Répondre » n'apparaît qu'après une question de l'agent (« Poser une question »), « Rouvrir le ticket » qu'après une résolution.
 4. Connectez-vous comme `emma@example.com` (responsable), ouvrez une nouvelle demande, puis ouvrez-la : aucune action « Prendre le ticket », même pour une responsable, car c'est son propre ticket ; seule « Annuler la demande » est proposée.
 
 ### Les tests
@@ -158,7 +158,7 @@ Un script joue le **parcours réel** d'un ticket sur l'image construite, en prod
 bash tests/verifier-tickets.sh
 ```
 
-Il construit l'image, lance sa propre pile Docker (un projet Compose à part, jamais celui du développement), puis essaie : la connexion et son freinage, dix prises simultanées du même ticket par dix sessions (une seule gagne), l'email compté dans Mailpit, un refus suivi d'une requête réussie, le worker arrêté puis relancé, Mailpit arrêté puis relancé. Il supprime tout à la fin, même sur Ctrl+C. Il dure environ deux minutes et demie. Voir [la fiche 8](docs/formations/08-tester-un-processus.md).
+Il construit l'image, lance sa propre pile Docker (un projet Compose à part, jamais celui du développement), puis essaie : la connexion, et le fait que douze connexions réussies de suite ne sont pas freinées (le blocage du sixième échec est testé par `LoginTest`, pas par le script), dix prises simultanées du même ticket par dix sessions (une seule gagne), l'email compté dans Mailpit, un refus suivi d'une requête réussie, le worker arrêté puis relancé, Mailpit arrêté puis relancé. Il supprime tout à la fin, même sur Ctrl+C. Il dure environ deux minutes et demie. Voir [la fiche 8](docs/formations/08-tester-un-processus.md).
 
 ## Limites connues
 
@@ -176,8 +176,8 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 
 **Les emails :**
 
-- **Un email peut partir deux fois** si le worker est tué entre l'envoi et l'acquittement du message. Voir [la fiche 7](docs/formations/07-notifications.md#un-email-peut-partir-deux-fois).
-- **La limite d'envoi est comptée par conteneur** : avec plusieurs workers dans des conteneurs différents, chacun a son compteur. Voir [la fiche 7](docs/formations/07-notifications.md#la-limite-des-envois).
+- **Un email peut partir deux fois** si le worker est tué entre l'envoi et l'acquittement du message. Déduit du code (le `Worker` acquitte après le handler, `redeliver_timeout` de 3 600 s dans `Connection.php`), non reproduit : aucun worker n'a été tué pour l'essai. Voir [la fiche 7](docs/formations/07-notifications.md#un-email-peut-partir-deux-fois).
+- **La limite d'envoi est comptée par conteneur** : avec plusieurs workers dans des conteneurs différents, chacun a son compteur. Déduit de la configuration (`cache.rate_limiter` sur fichiers, `LOCK_DSN=flock`, un volume `var/` par conteneur), non reproduit : `--scale worker=2` n'a pas été essayé. Voir [la fiche 7](docs/formations/07-notifications.md#la-limite-des-envois).
 
 **L'image et la CI :**
 

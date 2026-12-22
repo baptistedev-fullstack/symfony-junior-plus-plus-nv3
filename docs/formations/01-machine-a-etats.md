@@ -11,7 +11,7 @@ Le composant **Workflow** de Symfony décrit ce genre de parcours. Il connaît d
 | **Machine à états** (`state_machine`) | dans **un seul** état à la fois | un ticket est « En cours » ou « Résolu », jamais les deux | oui |
 | **Workflow** (`workflow`) | dans **plusieurs** états à la fois | un article attend à la fois la relecture juridique et la relecture technique | non |
 
-Une machine à états impose donc des règles à la définition : chaque transition a **exactement un état de départ et un état d'arrivée**, et deux transitions qui partent du même état ne peuvent pas porter le même nom. Le composant les contrôle quand le conteneur se construit. Essai fait pour ce guide : donner deux arrivées à `take`, `#[Transition(TicketStatus::New, [TicketStatus::Open, TicketStatus::Cancelled])]`, et lancer `php bin/console lint:container` donne :
+Une machine à états impose donc des règles à la définition : chaque transition a **exactement un état de départ et un état d'arrivée**, et deux transitions qui partent du même état ne peuvent pas porter le même nom. Le composant les contrôle quand le conteneur se construit. Essai fait pour ce guide : donner deux arrivées à `take`, `#[Transition(TicketStatus::New, [TicketStatus::Open, TicketStatus::Cancelled])]`, et lancer `php bin/console lint:container` donne (message écrit dans `AttributeReader.php` du composant Workflow) :
 
 ```text
 The "take" transition of the state machine defined by "App\Ticket\TicketWorkflow" must have exactly one

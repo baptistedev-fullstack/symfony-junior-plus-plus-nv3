@@ -67,13 +67,13 @@ docker compose exec app php bin/phpunit
 [compose.override.yaml](../compose.override.yaml), chargé automatiquement par `docker compose`, monte le dossier du projet dans `/app` : une modification se voit sans reconstruire l'image. Trois choses en découlent :
 
 - le conteneur `app` tourne en **root**, seulement dans ce fichier : le code monté appartient à l'utilisateur de la machine, et un utilisateur sans privilège ne pourrait pas écrire `var/` ;
-- `/app/vendor` et `/app/var` sont des **volumes à part, un par conteneur** : un cache partagé serait effacé sous les pieds du worker par un `cache:clear` lancé ailleurs. C'est aussi pourquoi la limite d'envoi des emails est comptée par conteneur ([fiche 7](formations/07-notifications.md#la-limite-des-envois)) ;
+- `/app/vendor` et `/app/var` sont des **volumes à part, un par conteneur** : un cache partagé serait effacé sous les pieds du worker par un `cache:clear` lancé ailleurs. Conséquence, déduite de ces volumes et non reproduite avec plusieurs workers : la limite d'envoi des emails est comptée par conteneur ([fiche 7](formations/07-notifications.md#la-limite-des-envois)) ;
 - `tests/verifier-tickets.sh` **ne charge pas** ce fichier : il lance l'image telle qu'elle est construite (voir [ci-cd.md](ci-cd.md)).
 
 ## Ce que le Dockerfile fait
 
 - **Base** : `dunglas/frankenphp`, **épinglée par digest** : une étiquette peut être repoussée, et l'image publiée par la CI serait alors construite sur une autre base que celle des contrôles ([versions.md](versions.md)).
-- **Extensions PHP** : `intl` (dates en français), `zip` (Composer), `pdo_pgsql`, `pcntl` (sans elle le worker ne reçoit pas le signal d'arrêt, et Docker le tue au bout de 10 secondes), `pcov` (couverture des tests).
+- **Extensions PHP** : `intl` (dates en français), `zip` (Composer), `pdo_pgsql`, `pcntl` (d'après le commentaire du Dockerfile, non mesuré ici : sans elle le worker ne reçoit pas le signal d'arrêt, et Docker le tue au bout de 10 secondes), `pcov` (couverture des tests).
 - **Utilisateur** : `app`, sans privilège ; le binaire FrankenPHP a le droit d'écouter sur le port 80.
 - **`SERVER_NAME=:80`** : HTTP simple, pour n'importe quel nom de domaine. L'image est jointe directement, sans proxy ni HTTPS.
 - **Entrée** : `docker/entrypoint.sh` (secret contrôlé, cache chauffé), puis l'entrée d'origine de FrankenPHP.

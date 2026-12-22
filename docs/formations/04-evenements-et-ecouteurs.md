@@ -48,7 +48,7 @@ Aucun de ces événements n'est une promesse que la transaction ira jusqu'au bou
 
 ### `before` et `after`
 
-Deux écouteurs de même événement et de même priorité passent dans un ordre qu'on ne maîtrise pas. `TicketNotifier` **a besoin** que `TicketHistory` ait déjà écrit sa ligne (le message d'email porte l'identifiant de la ligne), alors il le dit :
+Deux écouteurs de même événement et de même priorité passent dans l'ordre de leur enregistrement, un ordre qu'on ne déclare nulle part. `TicketNotifier` **a besoin** que `TicketHistory` ait déjà écrit sa ligne (le message d'email porte l'identifiant de la ligne), alors il le dit :
 
 ```php
 #[AsCompletedListener(workflow: 'ticket', after: TicketHistory::class)]
@@ -91,7 +91,7 @@ Deux conséquences pour qui écrit un écouteur :
 
 1. Affichez qui écoute quoi : `php bin/console debug:event-dispatcher workflow.ticket.completed` (deux lignes, `TicketHistory` puis `TicketNotifier`), puis `php bin/console debug:event-dispatcher workflow.ticket.transition.take`.
 2. Retirez `after: TicketHistory::class` de `TicketNotifier` et lancez `php bin/phpunit --filter ListenerOrderTest` : un seul test échoue, celui de la déclaration. Remettez-le (`git checkout src/Ticket/TicketNotifier.php`).
-3. Dans `TicketWorkflow`, écrivez `eventsToDispatch: ['!workflow.announce', 'workflow.entered']` puis `php bin/console lint:container` : le conteneur refuse de se construire (`WorkflowAttributePass`, « Cannot mix allow-list and block-list entries in "events_to_dispatch" »). Remettez la ligne d'origine.
+3. Dans `TicketWorkflow`, écrivez `eventsToDispatch: ['!workflow.announce', 'workflow.entered']` puis `php bin/console lint:container` : le conteneur refuse de se construire (message « Cannot mix allow-list and block-list entries in "events_to_dispatch" », écrit dans `WorkflowBundle.php`, relayé par `WorkflowAttributePass`). Remettez la ligne d'origine.
 
 ## Commandes officielles utilisées
 
