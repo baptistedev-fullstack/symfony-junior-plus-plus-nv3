@@ -33,6 +33,8 @@
 # VERIF_GARDER=1 (ne supprime rien à la fin, pour enquêter ; le script dit alors comment tout supprimer).
 # Compatible bash 3.2 (macOS) et Ubuntu 24.04. Demande docker compose 2.24 ou plus, curl 7.71 ou plus, jq et awk.
 set -u
+# Copie de la sortie d'erreur d'origine : le nettoyage y écrit même si un signal tombe pendant une commande redirigée.
+exec 3>&2
 # Les nombres décimaux (durées de curl) s'écrivent avec un point, quelle que soit la langue de la machine.
 export LC_ALL=C
 
@@ -61,15 +63,16 @@ dc() {
 # Ce qui reste du projet, par l'étiquette de Compose : conteneurs, volumes, réseaux. Vide si tout est supprimé.
 restes() {
   filtre="label=com.docker.compose.project=$projet"
-  docker ps -a --filter "$filtre" --format 'conteneur {{.Names}}'
-  docker volume ls --filter "$filtre" --format 'volume {{.Name}}'
-  docker network ls --filter "$filtre" --format 'réseau {{.Name}}'
+  docker ps -a --filter "$filtre" --format 'conteneur {{.Names}}' || return 1
+  docker volume ls --filter "$filtre" --format 'volume {{.Name}}' || return 1
+  docker network ls --filter "$filtre" --format 'réseau {{.Name}}' || return 1
 }
 
 # Supprime le projet, profil solo compris (sans lui, Compose laisse app-solo), puis vérifie qu'il ne reste rien.
 supprimer_projet() {
   dc --profile solo down -v --remove-orphans > "$dossier/arret" 2>&1 || { cat "$dossier/arret" >&2; return 1; }
-  reste="$(restes)"
+  # Un démon arrêté ne doit pas passer pour « rien ne reste ».
+  reste="$(restes)" || { echo "docker n'a pas répondu : impossible de vérifier ce qui reste du projet." >&2; return 1; }
   [ -z "$reste" ] || { echo "$reste" >&2; return 1; }
 }
 
@@ -90,6 +93,8 @@ verifier() {
 # Le code de sortie reste celui du script, sauf si le nettoyage échoue après un succès.
 nettoyer() {
   code=$?
+  # Si un signal est tombé pendant une commande redirigée vers un fichier, les messages iraient dans ce fichier.
+  exec >&3 2>&3
   # Un second Ctrl+C n'interrompt pas le nettoyage.
   trap '' INT TERM HUP
   trap - EXIT
