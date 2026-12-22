@@ -25,8 +25,8 @@ docker  ─┘
 | Analyse | `vendor/bin/phpstan analyse --no-progress --memory-limit=512M` | des types faux, des méthodes inexistantes (niveau 8) | No errors |
 | Base de test | `doctrine:database:create --env=test --if-not-exists`, puis `doctrine:migrations:migrate --env=test --no-interaction` | la base `app_test` | créée, migrée |
 | Schéma | `php bin/console doctrine:schema:validate --env=test` | un écart entre les entités et la vraie base | « in sync » |
-| Tests | `php bin/phpunit --coverage-clover var/coverage/clover.xml` | tout ce qui précède dans la [fiche 8](formations/08-tester-un-processus.md) | tous verts, sans avertissement ni dépréciation (527 tests à la dernière mesure) |
-| Seuil | `php tests/verifier-couverture.php var/coverage/clover.xml 90` | une couverture sous 90 % | 386 lignes couvertes sur 418, soit 92,34 % |
+| Tests | `php bin/phpunit --coverage-clover var/coverage/clover.xml` | tout ce qui précède dans la [fiche 8](formations/08-tester-un-processus.md) | tous verts, sans avertissement ni dépréciation (528 tests, y compris sur le runner GitHub) |
+| Seuil | `php tests/verifier-couverture.php var/coverage/clover.xml 90` | une couverture sous 90 % | 380 lignes couvertes sur 418, soit 90,91 % sur le runner GitHub (mesure de la première exécution de la CI ; elle peut bouger un peu d'une exécution à l'autre du code) |
 | Audit | `composer audit` | une faille connue dans une dépendance | « No security vulnerability advisories found. » |
 
 Quelques choix à lire dans le fichier :
