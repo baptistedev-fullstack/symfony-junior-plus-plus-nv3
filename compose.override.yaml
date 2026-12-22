@@ -1,20 +1,19 @@
+# Chargé automatiquement par « docker compose » : le développement. tests/verifier-tickets.sh ne le charge pas, pour
+# lancer l'image telle qu'elle est construite (voir tests/compose.prod.yaml).
 services:
-###> symfony/mailer ###
-  mailer:
-    image: axllent/mailpit
-    # Ports publiés sur 127.0.0.1 seulement, choisis librement par Docker : `docker compose port mailer 8025` donne l'adresse.
-    ports:
-      - "127.0.0.1::1025"
-      - "127.0.0.1::8025"
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-###< symfony/mailer ###
+  app:
+    # L'image tourne sous un utilisateur sans privilège ; en dev, le code du projet est monté dans /app et appartient
+    # à l'utilisateur de la machine (uid 1001 sur les runners GitHub, pas celui de l'image) : sans root, le conteneur
+    # ne pourrait pas y créer var/ ni .phpunit.cache. Root seulement ici, pour le montage de dev.
+    user: root
+    volumes:
+      - .:/app
+      - /app/vendor
+      # Un cache par conteneur : partagé, un « cache:clear » lancé ailleurs effacerait les fichiers dont le worker se sert.
+      - /app/var
 
-###> doctrine/doctrine-bundle ###
-  database:
-    # Port publié sur 127.0.0.1 seulement, choisi librement par Docker : `docker compose port database 5432` donne l'adresse.
-    # Jamais 5432 : c'est le port de la base d'un autre projet.
-    ports:
-      - "127.0.0.1::5432"
-###< doctrine/doctrine-bundle ###
+  worker:
+    volumes:
+      - .:/app
+      - /app/vendor
+      - /app/var

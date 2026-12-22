@@ -2,9 +2,71 @@
 name: junior-plus-plus-nv3
 
 services:
+  app:
+    # La même image que le worker, construite une seule fois.
+    image: ${COMPOSE_PROJECT_NAME}-app
+    build: .
+    ports:
+      # tests/verifier-tickets.sh choisit un autre port (APP_PORT) : l'adresse des liens des emails le suit (DEFAULT_URI).
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    environment: &environment
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=16&charset=utf8"
+      MAILER_DSN: smtp://mailer:1025
+      # Hors requête (le worker), l'adresse du site vient d'ici : c'est le début des liens des emails.
+      DEFAULT_URI: http://127.0.0.1:${APP_PORT:-8080}
+    depends_on:
+      database:
+        condition: service_healthy
+      mailer:
+        condition: service_started
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Envoie les emails mis en file par le site. À démarrer après les migrations : sans la table messenger_messages,
+  # il s'arrête, et « up --wait » échoue.
+  # Il garde l'ancien code en mémoire : après un changement, docker compose restart worker.
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    build: .
+    # S'arrête de lui-même au bout d'une heure ou de 128 Mo, et Docker le relance : la mémoire ne s'accumule pas.
+    command: php bin/console messenger:consume async --time-limit=3600 --memory-limit=128M -v
+    restart: unless-stopped
+    # Les mêmes variables que le site : le même APP_SECRET, la même base, la même adresse de site.
+    environment: *environment
+    # Le contrôle de l'image appelle le serveur web, absent ici. Celui-ci vérifie que le processus consomme bien la file
+    # (il est le processus 1 : sans lui, le conteneur s'arrête), puis que la base et la table de la file répondent :
+    # sans base ou sans la table messenger_messages, il échoue. Il ne voit pas un message resté en file.
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q messenger:consume /proc/1/cmdline && php bin/console messenger:stats async > /dev/null"]
+      start_period: 30s
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      database:
+        condition: service_healthy
+
+###> symfony/mailer ###
+  mailer:
+    # Épinglée par digest (l'index multi-architecture) ; l'étiquette est axllent/mailpit:v1.35.1.
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    # Ports publiés sur 127.0.0.1 seulement, choisis librement par Docker : `docker compose port mailer 8025` donne l'adresse
+    # de l'interface et de l'API. Docker en choisit un autre à chaque redémarrage du service.
+    # Jamais 1025 ni 8025 : ce sont les ports du Mailpit d'un autre projet.
+    ports:
+      - "127.0.0.1::1025"
+      - "127.0.0.1::8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+###< symfony/mailer ###
+
 ###> doctrine/doctrine-bundle ###
   database:
-    image: postgres:${POSTGRES_VERSION:-16}-alpine
+    # Épinglée par digest (l'index multi-architecture) ; l'étiquette est postgres:16-alpine.
+    image: postgres@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       # You should definitely change the password in production
@@ -15,6 +77,10 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    # Port publié sur 127.0.0.1 seulement, choisi librement par Docker : `docker compose port database 5432` donne l'adresse.
+    # Jamais 5432 : c'est le port de la base d'un autre projet.
+    ports:
+      - "127.0.0.1::5432"
     volumes:
       - database_data:/var/lib/postgresql/data:rw
       # You may use a bind-mounted host directory instead, so that it is harder to accidentally remove the volume and lose all your data!
@@ -25,3 +91,5 @@ volumes:
 ###> doctrine/doctrine-bundle ###
   database_data:
 ###< doctrine/doctrine-bundle ###
+  caddy_data:
+  caddy_config:

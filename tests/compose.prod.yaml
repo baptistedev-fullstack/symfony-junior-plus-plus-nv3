@@ -1,0 +1,39 @@
+# Ajouté à compose.yaml (sans compose.override.yaml) par tests/verifier-tickets.sh : l'image telle qu'elle est construite,
+# sans le code monté du poste, en prod (APP_ENV=prod, APP_DEBUG=0).
+#
+# APP_SECRET n'est écrit nulle part : le script en tire un au hasard à chaque lancement et le passe par l'environnement.
+x-prod: &prod
+  APP_ENV: prod
+  APP_DEBUG: "0"
+  APP_SECRET: "${APP_SECRET:?APP_SECRET doit venir de l'environnement ; tests/verifier-tickets.sh en tire un au hasard}"
+
+services:
+  app:
+    environment:
+      <<: [*prod]
+      # FrankenPHP en mode worker : l'application reste chargée, et un processus sert plusieurs requêtes de suite.
+      # Seize workers sur vingt-quatre fils : les dix prises simultanées du script se traitent toutes en même temps.
+      # Avec les valeurs par défaut (deux fils par cœur), un poste à deux cœurs n'en traiterait que quatre ensemble, et
+      # l'étape ne prouverait rien.
+      FRANKENPHP_CONFIG: |-
+        num_threads 24
+        worker ./public/index.php 16
+
+  worker:
+    environment:
+      <<: [*prod]
+
+  # Un seul worker FrankenPHP : une même requête refusée, puis la suivante, passent forcément par le même processus.
+  # Démarré par le script seulement (profil « solo »), sur un port choisi par Docker.
+  app-solo:
+    profiles: ["solo"]
+    extends:
+      file: compose.yaml
+      service: app
+    ports: !override
+      - "127.0.0.1::80"
+    environment:
+      <<: [*prod]
+      FRANKENPHP_CONFIG: |-
+        num_threads 4
+        worker ./public/index.php 1
