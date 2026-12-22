@@ -25,8 +25,9 @@ services:
 when@test:
     services:
         # Les tests lisent la définition du workflow et le font tourner sans passer par un contrôleur, donc il doit être public.
-        # Redéclarer le service efface les _defaults du fichier : autowire est nécessaire pour que le #[Required] du
-        # WorkflowTrait (setWorkflow) injecte le workflow, sinon il reste vide ; autoconfigure garde les écouteurs et les étiquettes.
+        # Redéclarer le service efface les _defaults du fichier. autoconfigure est nécessaire : sans lui, #[AsWorkflow] n'est
+        # pas lu et setWorkflow() (WorkflowTrait) n'est jamais appelé. Avec autowire seul, le conteneur refuse de se compiler ;
+        # sans les deux, il se compile et la propriété « workflow » reste vide jusqu'au premier usage. autowire, seul, ne change rien.
         App\Ticket\TicketWorkflow:
             autowire: true
             autoconfigure: true
