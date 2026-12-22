@@ -1,0 +1,13 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1b1f24; }
+header { background: #1b1f24; padding: 0.75rem 1.5rem; }
+header nav { display: flex; gap: 1rem; align-items: center; }
+header a, header .member-name { color: #fff; }
+header form { margin: 0 0 0 auto; }
+main { max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; margin-bottom: 0.25rem; }
+.field input { width: 100%; max-width: 24rem; padding: 0.4rem; }
+.form-errors, .flash-error { color: #8a1c1c; }
+.flash { padding: 0.5rem 0.75rem; border-radius: 0.25rem; }
+.flash-success { background: #e3f4e3; }
+button { padding: 0.4rem 0.9rem; cursor: pointer; }

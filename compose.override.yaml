@@ -1,0 +1,20 @@
+services:
+###> symfony/mailer ###
+  mailer:
+    image: axllent/mailpit
+    # Ports publiés sur 127.0.0.1 seulement, choisis librement par Docker : `docker compose port mailer 8025` donne l'adresse.
+    ports:
+      - "127.0.0.1::1025"
+      - "127.0.0.1::8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+###< symfony/mailer ###
+
+###> doctrine/doctrine-bundle ###
+  database:
+    # Port publié sur 127.0.0.1 seulement, choisi librement par Docker : `docker compose port database 5432` donne l'adresse.
+    # Jamais 5432 : c'est le port de la base d'un autre projet.
+    ports:
+      - "127.0.0.1::5432"
+###< doctrine/doctrine-bundle ###
