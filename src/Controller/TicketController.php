@@ -10,6 +10,7 @@ use App\Repository\TicketEventRepository;
 use App\Repository\TicketRepository;
 use App\Ticket\TicketDesk;
 use App\Ticket\TicketStatus;
+use App\Ticket\TicketText;
 use App\Ticket\TicketWorkflow;
 use App\Ticket\TransitionRefused;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -94,6 +95,8 @@ final class TicketController extends AbstractController
             'history' => $events->findHistory($ticket),
             'actions' => $actions,
             'form' => [] === $actions ? null : $this->createForm(TransitionType::class)->createView(),
+            'comment_limit' => TicketText::limit(TicketDesk::COMMENT_MAX_LENGTH),
+            'comment_max' => TicketDesk::COMMENT_MAX_LENGTH,
         ]);
     }
 

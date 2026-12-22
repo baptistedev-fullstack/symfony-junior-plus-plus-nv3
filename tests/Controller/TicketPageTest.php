@@ -3,6 +3,7 @@
 namespace App\Tests\Controller;
 
 use App\Tests\Support\TicketWebTestCase;
+use App\Ticket\TicketDesk;
 use App\Ticket\TicketStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
@@ -103,6 +104,21 @@ class TicketPageTest extends TicketWebTestCase
         $this->assertSame($theirs, (string) $this->client->getResponse()->getContent());
     }
 
+    public function testDatesInSummerAreShownAtParisTimeUtcPlusTwo(): void
+    {
+        $id = $this->createTicket('alice@example.com', TicketStatus::Open, 'chloe@example.com');
+        $this->insertEvent($id, 'chloe@example.com', 'take', 'new', 'open', null, '2027-07-10 08:30:00');
+        $this->logIn('alice@example.com');
+
+        $crawler = $this->client->request('GET', '/tickets/'.$id);
+
+        $time = $crawler->filter('ol.history > li time');
+        $this->assertSame('10/07/2027 à 10:30', trim($time->text()));
+        $this->assertSame('2027-07-10T08:30:00+00:00', $time->attr('datetime'));
+        // Le ticket a été ouvert le 03/01/2027 à 09:00 UTC : l'heure d'hiver, UTC+1.
+        $this->assertSelectorTextContains('.ticket-summary', '03/01/2027 à 10:00');
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
@@ -125,8 +141,9 @@ class TicketPageTest extends TicketWebTestCase
         $this->client->request('GET', '/tickets/'.$id);
 
         $this->assertResponseStatusCodeSame(404, $id);
+        // Une adresse qui ne correspond à aucune route : 404, jamais 405.
         $this->client->request('POST', '/tickets/'.$id.'/take');
-        $this->assertContains($this->client->getResponse()->getStatusCode(), [404, 405], $id);
+        $this->assertResponseStatusCodeSame(404, $id);
     }
 
     public function testTheLargestIntegerIdIs404NotAServerError(): void
@@ -196,7 +213,9 @@ class TicketPageTest extends TicketWebTestCase
 
         $crawler = $this->client->request('GET', '/tickets/'.$this->ticketIdByTitle('Demande d\'un second écran'));
         $this->assertSame('Commentaire', trim($crawler->filter('label[for="transition_comment"]')->text()));
-        $this->assertSelectorExists('textarea#transition_comment[maxlength="2000"]');
+        // La même valeur pour le navigateur, pour le texte d'aide et pour le contrôle du serveur.
+        $this->assertSelectorExists('textarea#transition_comment[maxlength="'.TicketDesk::COMMENT_MAX_LENGTH.'"]');
+        $this->assertSelectorTextContains('#transition_comment_help', '2 000 caractères au maximum');
         $this->assertSelectorTextContains('#transition_comment_help', 'obligatoire');
         $this->assertSame('transition_comment_help', $crawler->filter('textarea#transition_comment')->attr('aria-describedby'));
         $this->assertSelectorExists('form.transition[method="post"]');

@@ -64,11 +64,15 @@ class NewTicketTest extends TicketWebTestCase
     {
         yield 'titre vide' => ['title', '', 'Une description', 'obligatoire'];
         yield 'titre d\'espaces' => ['title', "  \u{00A0}  ", 'Une description', 'obligatoire'];
+        yield 'titre de caractères invisibles' => ['title', "\u{200B}\u{200D}\u{2060}\u{FEFF}", 'Une description', 'obligatoire'];
+        yield 'titre de lettres vides' => ['title', "\u{3164}\u{2800}\u{115F}\u{FFA0}", 'Une description', 'obligatoire'];
         yield 'titre de 121 caractères' => ['title', str_repeat('é', 121), 'Une description', '120 caractères'];
         yield 'titre avec octet NUL' => ['title', "Titre\0piège", 'Une description', 'caractères non autorisés'];
         yield 'titre en UTF-8 invalide' => ['title', "Titre \xFF\xFE", 'Une description', 'caractères non autorisés'];
         yield 'titre sur deux lignes' => ['title', "Ligne un\nLigne deux", 'Une description', 'une seule ligne'];
         yield 'description vide' => ['description', 'Un titre', '', 'obligatoire'];
+        yield 'description de caractères invisibles' => ['description', 'Un titre', " \u{200B}\u{200D}\u{2060}\u{FEFF}\u{00A0}", 'obligatoire'];
+        yield 'description de lettres vides' => ['description', 'Un titre', "\u{3164}\u{2800}", 'obligatoire'];
         yield 'description trop longue' => ['description', 'Un titre', str_repeat('a', 5001), '5 000 caractères'];
         yield 'description longue à cause des retours à la ligne' => ['description', 'Un titre', str_repeat("a\r\n", 2500).'b', '5 000 caractères'];
         yield 'description avec octet NUL' => ['description', 'Un titre', "avant\0après", 'caractères non autorisés'];

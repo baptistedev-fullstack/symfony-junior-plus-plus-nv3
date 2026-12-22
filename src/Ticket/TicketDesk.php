@@ -25,7 +25,6 @@ final readonly class TicketDesk
 
     public const string STALE = 'Ce ticket est « %s » : cette action n\'est plus possible.';
     public const string COMMENT_MISSING = 'Un commentaire est obligatoire pour cette action.';
-    public const string COMMENT_TOO_LONG = 'Le commentaire dépasse 2 000 caractères.';
     public const string COMMENT_INVALID = 'Le commentaire contient des caractères non autorisés.';
     public const string NOT_POSSIBLE = 'Cette action n\'est pas possible.';
 
@@ -105,13 +104,12 @@ final readonly class TicketDesk
         }
         // Des caractères, pas des octets : « é » en compte un.
         if (mb_strlen($comment, 'UTF-8') > self::COMMENT_MAX_LENGTH) {
-            throw new TransitionRefused(self::COMMENT_TOO_LONG);
+            throw new TransitionRefused(\sprintf('Le commentaire dépasse %s caractères.', TicketText::limit(self::COMMENT_MAX_LENGTH)));
         }
     }
 
     /**
-     * Retire les espaces des bords, Unicode compris (espace insécable, espaces larges, espace idéographique,
-     * caractères invisibles) ; un commentaire vide devient « absent ».
+     * Retire les espaces et les caractères invisibles des bords (voir TicketText) ; un commentaire vide devient « absent ».
      *
      * @return array{?string, bool} le commentaire nettoyé, et false s'il est refusé : UTF-8 invalide, ou octet NUL que PostgreSQL ne sait pas écrire
      */
@@ -120,12 +118,12 @@ final readonly class TicketDesk
         if (null === $comment) {
             return [null, true];
         }
-        if (!mb_check_encoding($comment, 'UTF-8') || str_contains($comment, "\0")) {
+        if (!TicketText::isStorable($comment)) {
             return [null, false];
         }
         // Un formulaire envoie « \r\n » : le navigateur compte un caractère, pas deux. Tout devient « \n » avant de compter.
         $comment = str_replace(["\r\n", "\r"], "\n", $comment);
-        $trimmed = preg_replace('/^[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', $comment) ?? $comment;
+        $trimmed = TicketText::trim($comment);
 
         return ['' === $trimmed ? null : $trimmed, true];
     }

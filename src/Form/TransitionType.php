@@ -29,8 +29,7 @@ final class TransitionType extends AbstractType
     {
         $resolver->setDefaults([
             'csrf_token_id' => 'transition',
-            // Un jeton faux ou absent est une erreur de formulaire, que le contrôleur traduit en message.
-            'csrf_message' => 'Le formulaire a expiré : rechargez la page, puis recommencez.',
+            // Un jeton faux ou absent est une erreur de formulaire : le contrôleur la remplace par son propre message.
         ]);
     }
 }

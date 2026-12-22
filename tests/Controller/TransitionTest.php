@@ -120,6 +120,12 @@ class TransitionTest extends TicketWebTestCase
         foreach (['cancel', 'take', 'explose'] as $transition) {
             $this->client->request('POST', '/tickets/'.$theirs.'/'.$transition, ['transition' => ['comment' => '', '_token' => $token]]);
             $this->assertResponseStatusCodeSame(404, $transition);
+            $theirContent = (string) $this->client->getResponse()->getContent();
+
+            // Un numéro qui n'existe pas : même réponse, rien ne révèle que le ticket existe.
+            $this->client->request('POST', '/tickets/'.($theirs + 100000).'/'.$transition, ['transition' => ['comment' => '', '_token' => $token]]);
+            $this->assertResponseStatusCodeSame(404, $transition);
+            $this->assertSame($theirContent, (string) $this->client->getResponse()->getContent(), $transition);
         }
         $this->assertSame('new', $this->statusOf($theirs));
         $this->assertSame(0, $this->eventCount($theirs));
@@ -222,6 +228,11 @@ class TransitionTest extends TicketWebTestCase
         $this->assertStringContainsString('David Moreau', $crawler->filter('.ticket-summary')->text());
     }
 
+    /**
+     * Le même formulaire envoyé deux fois, l'un après l'autre : le scénario de la page restée ouverte, pas deux envois
+     * simultanés. La vraie simultanéité est prouvée par TicketDeskConcurrencyTest (deux processus) et par
+     * tests/verifier-tickets.sh (dix sessions).
+     */
     public function testDoubleSubmitWritesOnce(): void
     {
         $this->logIn('chloe@example.com');
@@ -247,6 +258,7 @@ class TransitionTest extends TicketWebTestCase
     {
         yield 'absent' => ['', 'Un commentaire est obligatoire pour cette action.'];
         yield 'espaces seulement' => ["  \r\n \u{00A0}\u{3000} ", 'Un commentaire est obligatoire pour cette action.'];
+        yield 'caractères invisibles seulement' => ["\u{200B}\u{FEFF}\u{3164}\u{2800}", 'Un commentaire est obligatoire pour cette action.'];
         yield 'trop long' => [str_repeat('a', 2001), 'Le commentaire dépasse 2 000 caractères.'];
         yield 'octet NUL' => ["avant\0après", 'Le commentaire contient des caractères non autorisés.'];
         yield 'UTF-8 invalide' => ["caf\xE9 \xFF", 'Le commentaire contient des caractères non autorisés.'];

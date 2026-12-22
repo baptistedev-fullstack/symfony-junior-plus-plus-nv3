@@ -32,9 +32,9 @@
                     <p class="help" id="{{ form.comment.vars.id }}_help">
                         {% if required %}Commentaire obligatoire pour : {{ required|join(', ') }}.{% endif %}
                         {% if optional %}Commentaire facultatif pour : {{ optional|join(', ') }}.{% endif %}
-                        2 000 caractères au maximum.
+                        {{ comment_limit }} caractères au maximum.
                     </p>
-                    {{ form_widget(form.comment, {attr: {maxlength: 2000, rows: 4, 'aria-describedby': form.comment.vars.id ~ '_help'}}) }}
+                    {{ form_widget(form.comment, {attr: {maxlength: comment_max, rows: 4, 'aria-describedby': form.comment.vars.id ~ '_help'}}) }}
                 </div>
             {% endif %}
             {{ form_widget(form._token) }}
