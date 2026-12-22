@@ -239,7 +239,7 @@ class TicketDeskTest extends DeskTestCase
             $this->fail('Le refus attendu n\'a pas eu lieu.');
         } catch (TransitionRefused) {
         }
-        $this->assertFalse($this->entityManager->isOpen(), 'Un refus décidé dans la transaction ferme l\'EntityManager : la Task 4 redirige.');
+        $this->assertFalse($this->entityManager->isOpen(), 'Un refus décidé dans la transaction ferme l\'EntityManager : le contrôleur redirige.');
 
         // Ce que fait le noyau entre deux requêtes d'un même processus (FrankenPHP, worker).
         static::getContainer()->get('doctrine')->resetManager();

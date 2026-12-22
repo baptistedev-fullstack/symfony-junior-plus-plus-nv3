@@ -101,7 +101,7 @@ class TicketRepositoryTest extends KernelTestCase
     }
 
     /**
-     * PostgreSQL refuse FOR UPDATE sur le côté nullable d'une jointure externe : la Task 3 verrouille un ticket sans agent
+     * PostgreSQL refuse FOR UPDATE sur le côté nullable d'une jointure externe : le verrouillage doit traiter un ticket sans agent
      * comme un ticket qui en a un, ce qui n'est possible que si les associations ne sont jamais jointes d'office.
      */
     public function testATicketCanBeLockedWhetherItHasAnAgentOrNot(): void
