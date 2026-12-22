@@ -4,7 +4,7 @@
 //
 // Lancé par TicketDeskConcurrencyTest : un vrai processus, avec son propre noyau et sa propre connexion.
 // Il dialogue avec le test par ses sorties et des fichiers-signaux :
-//   1. ticket chargé (encore « new »), il écrit « READY » puis attend que le fichier « go » existe ;
+//   1. ticket chargé (encore « new »), il écrit « PID <numéro> » (le processus PostgreSQL de sa connexion), puis « READY », puis attend que le fichier « go » existe ;
 //   2. il prend le ticket dans une transaction qu'il garde ouverte, écrit « APPLIED », puis attend le fichier « release » avant de valider ;
 //   3. dernière ligne : {"result":"ok"} ou {"result":"refused","message":"..."}.
 // Le test ne donne « RELEASE » qu'après avoir vu les deux transactions ouvertes en même temps, ou l'un des processus
@@ -61,6 +61,7 @@ function waitFor(string $signal): void
     }
 }
 
+say('PID '.$entityManager->getConnection()->fetchOne('SELECT pg_backend_pid()'));
 say('READY');
 waitFor($signals.'/go');
 

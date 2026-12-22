@@ -92,7 +92,7 @@ class TicketDeskConcurrencyTest extends TestCase
                 $read();
                 $applied = \count(array_filter($output, static fn (string $o) => str_contains($o, "APPLIED\n")));
 
-                return 2 === $applied || ($applied >= 1 && $this->aBackendWaitsForALock());
+                return 2 === $applied || ($applied >= 1 && $this->aProcessWaitsForTheOther($output));
             }, $fail, 'Les deux processus ne se sont pas croisés (ni deux transactions ouvertes, ni une attente de verrou).');
         } finally {
             touch($signals.'/release');
@@ -135,10 +135,27 @@ class TicketDeskConcurrencyTest extends TestCase
         }
     }
 
-    /** Vu par une troisième connexion : un processus attend un verrou de ligne d'un autre (SELECT ... FOR UPDATE, ou UPDATE sans verrou). */
-    private function aBackendWaitsForALock(): bool
+    /**
+     * Vu par une troisième connexion : l'un des deux processus du test attend un verrou de ligne tenu par l'autre
+     * (SELECT ... FOR UPDATE, ou UPDATE sans verrou). Seuls comptent leurs deux connexions, repérées par leur numéro de
+     * processus PostgreSQL (ligne « PID » de leur sortie) : la session d'un autre outil, ou d'un autre test, ne fausse rien.
+     *
+     * @param array<string, string> $output
+     */
+    private function aProcessWaitsForTheOther(array $output): bool
     {
-        return (int) $this->db->fetchOne("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0;
+        $pids = [];
+        foreach ($output as $text) {
+            if (1 !== preg_match('/^PID (\d+)$/m', $text, $match)) {
+                return false;
+            }
+            $pids[] = (int) $match[1];
+        }
+
+        return (int) $this->db->fetchOne(
+            'SELECT count(*) FROM pg_stat_activity WHERE pid = ANY(:pids) AND pg_blocking_pids(pid) && :pids',
+            ['pids' => '{'.implode(',', $pids).'}'],
+        ) > 0;
     }
 
     private function email(string $name): string
