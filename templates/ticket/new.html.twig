@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouveau ticket - Suivi de tickets{% endblock %}
+
+{% block body %}
+    <h1>Nouveau ticket</h1>
+
+    {{ form_start(form) }}
+        {% if form.vars.submitted and not form.vars.valid %}
+            <div class="form-errors" role="alert">
+                <p><span class="error-label">Erreur :</span> la demande n'a pas été enregistrée, corrigez ce qui est signalé.</p>
+                {% for error in form.vars.errors %}
+                    <p>{{ error.message }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% for name in ['title', 'description'] %}
+            {% set field = attribute(form, name) %}
+            {% set invalid = field.vars.errors|length > 0 %}
+            <div class="field">
+                <label for="{{ field.vars.id }}">{{ field.vars.label }}</label>
+                {{ form_widget(field, {attr: invalid ? {'aria-describedby': field.vars.id ~ '_error', 'aria-invalid': 'true'} : {}}) }}
+                {% if invalid %}
+                    <div class="field-error" id="{{ field.vars.id }}_error">
+                        {% for error in field.vars.errors %}
+                            <p><span class="error-label">Erreur :</span> {{ error.message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        {{ form_rest(form) }}
+        <button type="submit">Envoyer la demande</button>
+    {{ form_end(form, {render_rest: false}) }}
+{% endblock %}

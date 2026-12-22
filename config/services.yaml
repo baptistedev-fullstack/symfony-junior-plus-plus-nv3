@@ -21,3 +21,27 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # Les tests lisent la définition du workflow et le font tourner sans passer par un contrôleur, donc il doit être public.
+        # Redéclarer le service efface les _defaults du fichier. autoconfigure est nécessaire : sans lui, #[AsWorkflow] n'est
+        # pas lu et setWorkflow() (WorkflowTrait) n'est jamais appelé. Avec autowire seul, le conteneur refuse de se compiler ;
+        # sans les deux, il se compile et la propriété « workflow » reste vide jusqu'au premier usage. autowire, seul, ne change rien.
+        App\Ticket\TicketWorkflow:
+            autowire: true
+            autoconfigure: true
+            public: true
+
+        # Une panne à la demande, pour prouver qu'un échec annule tout (tests/Ticket/FailureSwitch.php).
+        App\Tests\Ticket\FailureSwitch:
+            autoconfigure: true
+            public: true
+
+        # Les pages d'erreur des visiteurs, et non celle des développeurs, pendant les tests.
+        App\Tests\Support\VisitorErrorPageListener:
+            autoconfigure: true
+
+        # Compte les requêtes SQL : une page ne doit pas en envoyer une par ligne.
+        App\Tests\Support\QueryCounter:
+            autoconfigure: true

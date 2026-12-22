@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+{% import 'ticket/_macros.html.twig' as ui %}
+
+{% block title %}Ticket n° {{ ticket.id }} : {{ ticket.title }} - Suivi de tickets{% endblock %}
+
+{% block body %}
+    <p><a href="{{ path('app_ticket_index') }}">Retour à la liste des tickets</a></p>
+
+    <h1>{{ ticket.title }}</h1>
+
+    <dl class="ticket-summary">
+        <div><dt>Ticket</dt><dd>n° {{ ticket.id }}</dd></div>
+        <div><dt>État</dt><dd><span class="status status-{{ ticket.status.value }}">{{ ticket.status.label }}</span></dd></div>
+        <div><dt>Demandeur</dt><dd>{{ ticket.requester.displayName }}</dd></div>
+        <div><dt>Agent</dt><dd>{% if ticket.agent is not null %}{{ ticket.agent.displayName }}{% else %}Pas encore d'agent{% endif %}</dd></div>
+        <div><dt>Ouvert le</dt><dd>{{ ui.datetime(ticket.createdAt) }}</dd></div>
+    </dl>
+
+    <h2>Description</h2>
+    <p class="ticket-description">{{ ticket.description|nl2br }}</p>
+
+    <h2>Actions</h2>
+    {% if form is null %}
+        <p>Aucune action possible pour vous sur ce ticket.</p>
+    {% else %}
+        <form class="transition" method="post">
+            {% set required = actions|filter(a => a.required)|map(a => a.label) %}
+            {% set optional = actions|filter(a => a.comment and not a.required)|map(a => a.label) %}
+            {% if required or optional %}
+                <div class="field">
+                    <label for="{{ form.comment.vars.id }}">Commentaire</label>
+                    <p class="help" id="{{ form.comment.vars.id }}_help">
+                        {% if required %}Commentaire obligatoire pour : {{ required|join(', ') }}.{% endif %}
+                        {% if optional %}Commentaire facultatif pour : {{ optional|join(', ') }}.{% endif %}
+                        {{ comment_limit }} caractères au maximum.
+                    </p>
+                    {{ form_widget(form.comment, {attr: {maxlength: comment_max, rows: 4, 'aria-describedby': form.comment.vars.id ~ '_help'}}) }}
+                </div>
+            {% endif %}
+            {{ form_widget(form._token) }}
+            <div class="actions">
+                {% for action in actions %}
+                    <button type="submit" formaction="{{ path('app_ticket_transition', {id: ticket.id, transition: action.name}) }}">{{ action.label }}</button>
+                {% endfor %}
+            </div>
+        </form>
+    {% endif %}
+
+    <h2>Historique</h2>
+    {% if history|length == 0 %}
+        <p>Aucun changement pour le moment.</p>
+    {% else %}
+        <ol class="history">
+            {% for event in history %}
+                <li>
+                    <p class="history-meta">
+                        {{ ui.datetime(event.occurredAt) }} par <strong>{{ event.actor.displayName }}</strong>
+                        : de « {{ event.fromStatus.label }} » à « {{ event.toStatus.label }} »
+                    </p>
+                    {% if event.comment is not null %}
+                        <blockquote class="history-comment">{{ event.comment|nl2br }}</blockquote>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+{% endblock %}

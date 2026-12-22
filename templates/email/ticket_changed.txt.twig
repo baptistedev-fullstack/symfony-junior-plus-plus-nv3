@@ -1,0 +1,13 @@
+Bonjour {{ recipient.displayName }},
+
+{{ actor.displayName }} a fait avancer le ticket n° {{ ticket_id }}, « {{ title }} » :
+il passe de « {{ from_status }} » à « {{ to_status }} »,
+le {{ occurred_at|date('d/m/Y') }} à {{ occurred_at|date('H:i') }} (heure de Paris).
+{% if comment is not null %}
+
+Son commentaire :
+{{ comment }}
+{% endif %}
+
+Ouvrir le ticket :
+{{ url }}

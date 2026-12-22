@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% import 'ticket/_macros.html.twig' as ui %}
+
+{% block title %}Tickets{% if page > 1 %} (page {{ page }}){% endif %} - Suivi de tickets{% endblock %}
+
+{% block body %}
+    <h1>Tickets</h1>
+
+    <form class="filter" method="get" action="{{ path('app_ticket_index') }}">
+        <label for="etat">État</label>
+        <select id="etat" name="etat">
+            <option value=""{% if status is null %} selected{% endif %}>Tous les états</option>
+            {% for case in statuses %}
+                <option value="{{ case.value }}"{% if status is same as case %} selected{% endif %}>{{ case.label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Filtrer</button>
+    </form>
+
+    {% if tickets|length == 0 %}
+        <p class="empty">Aucun ticket{% if status is not null %} dans l'état « {{ status.label }} »{% endif %}.</p>
+    {% else %}
+        <ul class="tickets">
+            {% for ticket in tickets %}
+                <li class="ticket">
+                    <h2><a href="{{ path('app_ticket_show', {id: ticket.id}) }}">{{ ticket.title }}</a></h2>
+                    <p><span class="status status-{{ ticket.status.value }}">{{ ticket.status.label }}</span> <span class="ticket-number">Ticket n° {{ ticket.id }}</span></p>
+                    <dl>
+                        <div><dt>Demandeur</dt><dd>{{ ticket.requester.displayName }}</dd></div>
+                        <div><dt>Agent</dt><dd>{% if ticket.agent is not null %}{{ ticket.agent.displayName }}{% else %}Pas encore d'agent{% endif %}</dd></div>
+                        <div><dt>Ouvert le</dt><dd>{{ ui.datetime(ticket.createdAt) }}</dd></div>
+                    </dl>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if pages > 1 %}
+        <nav class="pagination" aria-label="Pagination">
+            {% if page > 1 %}
+                <a href="{{ path('app_ticket_index', {etat: status.value ?? null, page: page - 1}) }}" rel="prev">Page précédente</a>
+            {% endif %}
+            <span>Page {{ page }} sur {{ pages }}</span>
+            {% if page < pages %}
+                <a href="{{ path('app_ticket_index', {etat: status.value ?? null, page: page + 1}) }}" rel="next">Page suivante</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

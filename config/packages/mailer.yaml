@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../schema.json
+mailer:
+    # Les emails partent tout de suite, sans passer par Messenger une seconde fois : le handler est déjà en arrière-plan.
+    # Sinon, l'email entier, avec l'adresse et le lien, serait écrit dans la file, et ses erreurs échapperaient au handler.
+    message_bus: false
+
+    transports:
+        main:
+            dsn: '%env(MAILER_DSN)%'
+
+    headers:
+        # L'expéditeur de tous les emails, fixé une seule fois.
+        From: 'Suivi de tickets <tickets@example.com>'
+
+when@test:
+    mailer:
+        transports:
+            main:
+                # Écrit ici et non dans .env.test : avec Mailpit démarré, « symfony php » fournit sa propre variable
+                # MAILER_DSN, qui passerait avant, et les tests enverraient de vrais emails.
+                dsn: 'null://null'
