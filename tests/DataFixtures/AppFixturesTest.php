@@ -7,6 +7,7 @@ use App\Entity\Member;
 use App\Entity\Ticket;
 use App\Repository\TicketEventRepository;
 use App\Ticket\TicketStatus;
+use App\Ticket\TicketWorkflow;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -48,6 +49,29 @@ class AppFixturesTest extends KernelTestCase
             // Un ticket neuf n'a pas d'historique : l'ouverture n'est pas une transition.
             $this->assertSame([] === $history, TicketStatus::New === $ticket->getStatus(), $ticket->getTitle());
         }
+    }
+
+    public function testEveryHistoryFollowsTheWorkflowDefinition(): void
+    {
+        $transitions = [];
+        foreach (static::getContainer()->get(TicketWorkflow::class)->getDefinition()->getTransitions() as $transition) {
+            $transitions[$transition->getName()] = [$transition->getFroms(), $transition->getTos()];
+        }
+        $events = static::getContainer()->get(TicketEventRepository::class);
+
+        $checked = 0;
+        foreach ($this->entityManager->getRepository(Ticket::class)->findAll() as $ticket) {
+            foreach ($events->findHistory($ticket) as $event) {
+                $this->assertArrayHasKey($event->getTransition(), $transitions, $ticket->getTitle());
+                $this->assertSame(
+                    $transitions[$event->getTransition()],
+                    [[$event->getFromStatus()->value], [$event->getToStatus()->value]],
+                    $ticket->getTitle().' : '.$event->getTransition(),
+                );
+                ++$checked;
+            }
+        }
+        $this->assertGreaterThan(0, $checked);
     }
 
     public function testAnAgentIsSetOnceTheTicketHasBeenTaken(): void

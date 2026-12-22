@@ -21,3 +21,11 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # Les tests lisent la définition du workflow et le font tourner sans passer par un contrôleur.
+        App\Ticket\TicketWorkflow:
+            autowire: true
+            autoconfigure: true
+            public: true

@@ -6,6 +6,7 @@ use App\Entity\Member;
 use App\Entity\Ticket;
 use App\Entity\TicketEvent;
 use App\Ticket\TicketStatus;
+use App\Ticket\TicketWorkflow;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -20,19 +21,19 @@ class AppFixtures extends Fixture
     public const string PASSWORD = 'motdepasse';
 
     /**
-     * Les transitions du ticket et leurs états. Le TicketWorkflow de la Task 2 en sera la seule référence ;
-     * ici, les chaînes suffisent à écrire un historique cohérent.
+     * Les états de départ et d'arrivée de chaque transition. TicketWorkflow en est la seule référence :
+     * un test vérifie que ce tableau la suit.
      *
      * @var array<string, array{TicketStatus, TicketStatus}>
      */
     private const array TRANSITIONS = [
-        'take' => [TicketStatus::New, TicketStatus::Open],
-        'ask' => [TicketStatus::Open, TicketStatus::Waiting],
-        'answer' => [TicketStatus::Waiting, TicketStatus::Open],
-        'resolve' => [TicketStatus::Open, TicketStatus::Resolved],
-        'reopen' => [TicketStatus::Resolved, TicketStatus::Open],
-        'close' => [TicketStatus::Resolved, TicketStatus::Closed],
-        'cancel' => [TicketStatus::New, TicketStatus::Cancelled],
+        TicketWorkflow::TAKE => [TicketStatus::New, TicketStatus::Open],
+        TicketWorkflow::ASK => [TicketStatus::Open, TicketStatus::Waiting],
+        TicketWorkflow::ANSWER => [TicketStatus::Waiting, TicketStatus::Open],
+        TicketWorkflow::RESOLVE => [TicketStatus::Open, TicketStatus::Resolved],
+        TicketWorkflow::REOPEN => [TicketStatus::Resolved, TicketStatus::Open],
+        TicketWorkflow::CLOSE => [TicketStatus::Resolved, TicketStatus::Closed],
+        TicketWorkflow::CANCEL => [TicketStatus::New, TicketStatus::Cancelled],
     ];
 
     public function __construct(private readonly UserPasswordHasherInterface $hasher)
@@ -56,7 +57,7 @@ class AppFixtures extends Fixture
             foreach ($steps as [$name, $actor, $comment]) {
                 $at = $at->modify('+2 hours');
                 [$from, $to] = self::TRANSITIONS[$name];
-                if ('take' === $name) {
+                if (TicketWorkflow::TAKE === $name) {
                     $ticket->assignTo($actor);
                 }
                 $ticket->setStatus($to);
@@ -66,41 +67,41 @@ class AppFixtures extends Fixture
 
         $add('Impossible de me connecter au VPN', 'Depuis ce matin, le VPN refuse mon mot de passe alors que la messagerie accepte le même.', $alice);
         $add('Demande d\'un second écran', 'Je travaille souvent sur deux documents à la fois : un second écran m\'aiderait beaucoup.', $alice, [
-            ['take', $chloe, null],
+            [TicketWorkflow::TAKE, $chloe, null],
         ]);
         $add('L\'imprimante du 2e étage n\'imprime plus', 'Le travail part, mais rien ne sort. Le voyant orange clignote.', $bob, [
-            ['take', $chloe, null],
-            ['ask', $chloe, 'Quel message affiche l\'écran de l\'imprimante ?'],
+            [TicketWorkflow::TAKE, $chloe, null],
+            [TicketWorkflow::ASK, $chloe, 'Quel message affiche l\'écran de l\'imprimante ?'],
         ]);
         $add('Accès au dossier partagé Comptabilité', 'Je dois remplacer Sophie pendant ses congés et n\'ai pas accès au dossier Comptabilité.', $bob, [
-            ['take', $david, null],
-            ['resolve', $david, 'Accès ajouté pour trois semaines.'],
+            [TicketWorkflow::TAKE, $david, null],
+            [TicketWorkflow::RESOLVE, $david, 'Accès ajouté pour trois semaines.'],
         ]);
         $add('Mot de passe de la messagerie oublié', 'Je ne retrouve plus mon mot de passe et le lien de réinitialisation n\'arrive pas.', $alice, [
-            ['take', $david, null],
-            ['resolve', $david, 'Mot de passe réinitialisé, à changer à la prochaine connexion.'],
-            ['close', $alice, 'Merci, tout fonctionne.'],
+            [TicketWorkflow::TAKE, $david, null],
+            [TicketWorkflow::RESOLVE, $david, 'Mot de passe réinitialisé, à changer à la prochaine connexion.'],
+            [TicketWorkflow::CLOSE, $alice, 'Merci, tout fonctionne.'],
         ]);
         $add('Commande d\'un clavier', 'Mon clavier a perdu des touches.', $bob, [
-            ['cancel', $bob, 'Un collègue m\'en a prêté un.'],
+            [TicketWorkflow::CANCEL, $bob, 'Un collègue m\'en a prêté un.'],
         ]);
         $add('Installation de Docker sur mon poste', 'J\'ai besoin de Docker pour le projet de la semaine prochaine.', $alice, [
-            ['take', $chloe, null],
-            ['ask', $chloe, 'Quel est le numéro d\'inventaire du poste ?'],
-            ['answer', $alice, 'Le poste porte l\'étiquette PC-0427.'],
+            [TicketWorkflow::TAKE, $chloe, null],
+            [TicketWorkflow::ASK, $chloe, 'Quel est le numéro d\'inventaire du poste ?'],
+            [TicketWorkflow::ANSWER, $alice, 'Le poste porte l\'étiquette PC-0427.'],
         ]);
         $add('Écran qui scintille', 'L\'écran scintille par moments, surtout en début de journée.', $bob, [
-            ['take', $david, null],
-            ['resolve', $david, 'Câble remplacé.'],
-            ['reopen', $bob, 'Le problème est revenu ce matin.'],
+            [TicketWorkflow::TAKE, $david, null],
+            [TicketWorkflow::RESOLVE, $david, 'Câble remplacé.'],
+            [TicketWorkflow::REOPEN, $bob, 'Le problème est revenu ce matin.'],
         ]);
         $add('Renouvellement du badge d\'accès', 'Mon badge ne s\'ouvre plus sur le parking.', $chloe, [
-            ['take', $david, null],
+            [TicketWorkflow::TAKE, $david, null],
         ]);
         $add('Question sur le forfait mobile', 'Mon forfait comprend-il les appels depuis l\'étranger ?', $bob);
         $add('Wi-Fi instable en salle de réunion', 'La connexion tombe toutes les dix minutes environ.', $alice, [
-            ['take', $david, null],
-            ['ask', $david, 'Cela arrive-t-il dans toutes les salles ou seulement dans la salle Seine ?'],
+            [TicketWorkflow::TAKE, $david, null],
+            [TicketWorkflow::ASK, $david, 'Cela arrive-t-il dans toutes les salles ou seulement dans la salle Seine ?'],
         ]);
 
         $manager->flush();
