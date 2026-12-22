@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Tests\MessageHandler;
+
+use App\Message\TicketChanged;
+use App\MessageHandler\SendTicketEmail;
+use App\Tests\Ticket\DeskTestCase;
+use App\Ticket\TicketStatus;
+use App\Ticket\TicketWorkflow;
+use Symfony\Bundle\FrameworkBundle\Test\MailerAssertionsTrait;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Uid\Uuid;
+
+class SendTicketEmailTest extends DeskTestCase
+{
+    use MailerAssertionsTrait;
+
+    private const string COMMENT = "Voir <script>alert('x')</script> & <b>gras</b>\nDeuxième ligne.";
+
+    public function testEmailContent(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Open, 'chloe@example.com', "Écran noir\r\nBcc: pirate@example.com");
+        $id = $this->ticketId($ticket);
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::RESOLVE, self::COMMENT);
+
+        $this->deliver();
+
+        $this->assertEmailCount(1);
+        $email = $this->email();
+        $this->assertSame(['alice@example.com'], array_map(static fn ($a) => $a->getAddress(), $email->getTo()));
+        $this->assertSame([], $email->getBcc(), 'Le titre ne glisse pas d\'en-tête.');
+        $this->assertSame([], $email->getCc());
+        $this->assertSame(\sprintf('Ticket n° %d : Écran noir Bcc: pirate@example.com', $id), $email->getSubject());
+        $this->assertDoesNotMatchRegularExpression('/\R(?=Bcc:)/i', $email->toString(), 'Aucun en-tête Bcc dans le message.');
+        $this->assertDoesNotMatchRegularExpression('/[\r\n]/', (string) $email->getSubject());
+
+        $link = \sprintf('https://tickets.example.test/tickets/%d', $id);
+        $html = (string) $email->getHtmlBody();
+        $text = (string) $email->getTextBody();
+        foreach ([$html, $text] as $body) {
+            $this->assertStringContainsString('Résolu', $body, 'L\'état est écrit en français.');
+            $this->assertStringContainsString($link, $body);
+            $this->assertStringContainsString('Chloé Durand', $body);
+            $this->assertStringNotContainsString('resolved', $body);
+        }
+        // HTML : le commentaire est échappé, ses lignes sont gardées.
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt; &amp; &lt;b&gt;gras&lt;/b&gt;', $html);
+        $this->assertStringContainsString('<br />', $html);
+        $this->assertStringContainsString('<a href="'.$link.'"', $html);
+        // Texte : tel que saisi, sans entités.
+        $this->assertStringContainsString(self::COMMENT, $text);
+        // Le titre saisi est échappé dans la page HTML.
+        $this->assertStringNotContainsString("Écran noir\r\nBcc", $html);
+    }
+
+    public function testTheTitleIsEscapedInTheHtml(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::New, null, '<i>Titre</i> & "co"');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::TAKE);
+
+        $this->deliver();
+
+        $html = (string) $this->email()->getHtmlBody();
+        $this->assertStringNotContainsString('<i>Titre</i>', $html);
+        $this->assertStringContainsString('&lt;i&gt;Titre&lt;/i&gt; &amp; &quot;co&quot;', $html);
+    }
+
+    public function testNoCommentSectionWithoutAComment(): void
+    {
+        $ticket = $this->ticket('alice@example.com');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::TAKE);
+
+        $this->deliver();
+
+        $this->assertStringNotContainsString('Commentaire', (string) $this->email()->getTextBody());
+        $this->assertStringNotContainsString('Commentaire', (string) $this->email()->getHtmlBody());
+    }
+
+    public function testAMissingEventIsAcknowledged(): void
+    {
+        $handler = static::getContainer()->get(SendTicketEmail::class);
+
+        $handler(new TicketChanged(Uuid::v7()));
+
+        $this->assertEmailCount(0);
+    }
+
+    public function testNobodyToNotifyMeansNoEmail(): void
+    {
+        $ticket = $this->ticket('alice@example.com');
+        $this->logIn('alice@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::CANCEL);
+        $eventId = Uuid::fromString((string) $this->connection()->fetchOne('SELECT id FROM ticket_event WHERE ticket_id = ?', [$this->ticketId($ticket)]));
+
+        static::getContainer()->get(SendTicketEmail::class)(new TicketChanged($eventId));
+
+        $this->assertEmailCount(0);
+    }
+
+    public function testTheEmailDoesNotGoThroughTheQueueAgain(): void
+    {
+        $ticket = $this->ticket('alice@example.com');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::TAKE);
+        $this->assertSame(1, $this->queuedCount());
+
+        $this->deliver();
+
+        $this->assertQueuedEmailCount(0);
+        $this->assertSame(1, $this->queuedCount(), 'Aucun message de plus dans la file.');
+        // Aucun vrai email pendant les tests, même avec Mailpit démarré : MAILER_DSN est fixé dans config/packages/mailer.yaml.
+        $this->assertSame('null://', $this->getMailerEvent()?->getTransport());
+    }
+
+    private function deliver(): void
+    {
+        $handler = static::getContainer()->get(SendTicketEmail::class);
+        foreach ($this->queuedMessages() as $message) {
+            $this->assertInstanceOf(TicketChanged::class, $message);
+            $handler($message);
+        }
+    }
+
+    private function email(): Email
+    {
+        $email = self::getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+
+        return $email;
+    }
+}

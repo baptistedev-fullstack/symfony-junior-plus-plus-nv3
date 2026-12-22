@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <body style="font-family: sans-serif; color: #1c2430;">
+        <p>Bonjour {{ recipient.displayName }},</p>
+        <p>
+            {{ actor.displayName }} a fait avancer le ticket n° {{ ticket_id }}, « {{ title }} » :
+            il passe de « {{ from_status }} » à <strong>« {{ to_status }} »</strong>,
+            le {{ occurred_at|date('d/m/Y') }} à {{ occurred_at|date('H:i') }} (heure de Paris).
+        </p>
+        {% if comment %}
+            <p>Son commentaire :</p>
+            <blockquote style="margin: 0 0 1em; padding-left: 1em; border-left: 3px solid #b6c2d1;">{{ comment|nl2br }}</blockquote>
+        {% endif %}
+        <p><a href="{{ url }}" style="color: #0b5cad;">Ouvrir le ticket</a></p>
+    </body>
+</html>

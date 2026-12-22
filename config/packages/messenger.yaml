@@ -1,23 +1,35 @@
 # yaml-language-server: $schema=../schema.json
 messenger:
-    # Uncomment this (and the failed transport below) to send failed messages to this transport for later handling.
-    # failure_transport: failed
+    # Un message qui échoue après ses nouvelles tentatives est conservé dans « failed » au lieu d'être perdu.
+    failure_transport: failed
 
     transports:
         # https://symfony.com/doc/current/messenger.html#transport-configuration
-        # Déclaré dès la Task 1 : la migration crée ainsi la table messenger_messages (auto_setup=0). Le routage vient en Task 3.
-        async: '%env(MESSENGER_TRANSPORT_DSN)%'
-        # failed:
-        #     dsn: 'doctrine://default?queue_name=failed'
-        #     sign: true
+        # auto_setup=0 (dans .env) : la table messenger_messages vient d'une migration, jamais d'une création au vol.
+        # Même base, même connexion que Doctrine : le message est écrit dans la transaction du changement d'état,
+        # et un échec le retire avec le reste.
+        async:
+            dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+            # La limite d'envoi des emails : le worker attend un peu entre deux messages, sans erreur.
+            # Le rate_limiter de Mailer n'est pas utilisé : il refuse l'envoi par une exception, et chaque refus compte
+            # comme une tentative. Après plusieurs refus, la première vraie panne enverrait le message dans « failed ».
+            rate_limiter: outgoing_email
+            # Nouvelles tentatives après 10 s, 30 s, 90 s, 4 min 30 et 10 min : une panne d'environ 17 minutes passe inaperçue.
+            retry_strategy:
+                max_retries: 5
+                delay: 10000
+                multiplier: 3
+                max_delay: 600000
+        failed:
+            dsn: '%env(MESSENGER_FAILED_DSN)%'
+            # Sans « sign: true » : après un changement d'APP_SECRET, Messenger refuserait la signature des messages
+            # gardés et les supprimerait. Ils ne contiennent qu'un identifiant, et « async » n'est pas signé non plus.
+            # Par défaut, un message rejoué ici est supprimé après trois nouvelles tentatives : rejouer la file
+            # pendant la panne perdrait des emails. Avec ce nombre, il y reste jusqu'à l'envoi ou à « messenger:failed:remove ».
+            retry_strategy:
+                max_retries: 1000000
+                delay: 60000
+                multiplier: 1
 
     routing:
-        # Route your messages to the transports
-        # 'App\Message\YourMessage': async
-
-# when@test:
-#    messenger:
-#        transports:
-#            # replace with your transport name here (e.g., my_transport: 'in-memory://')
-#            # For more Messenger testing tools, see https://github.com/zenstruck/messenger-test
-#            async: 'in-memory://'
+        'App\Message\TicketChanged': async

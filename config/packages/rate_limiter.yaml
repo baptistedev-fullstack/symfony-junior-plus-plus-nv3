@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema.json
+rate_limiter:
+    # Emails envoyés par le worker, tous destinataires confondus (voir messenger.yaml) : un hébergeur d'email bloque
+    # souvent un expéditeur trop rapide. 30 par minute, rendus un par un : un seul worker n'attend jamais plus de 2 secondes.
+    outgoing_email:
+        policy: token_bucket
+        # La réserve de départ : cinq emails peuvent partir sans attendre, donc environ 35 la première minute.
+        limit: 5
+        rate: { interval: '2 seconds', amount: 1 }
+        # Les workers d'une même machine partagent ce compteur et ce verrou.
+        # Dans Docker, chaque conteneur a son propre var/ et son propre /tmp : chacun compte de son côté.
+        lock_factory: lock.factory

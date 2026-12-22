@@ -6,6 +6,7 @@ use App\Entity\Member;
 use App\Entity\Ticket;
 use App\Ticket\TicketStatus;
 use App\Ticket\TicketWorkflow;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -108,6 +109,10 @@ class TransitionMatrixTest extends KernelTestCase
     public function testAnAllowedTransitionMovesTheTicketAndAForbiddenOneDoesNot(): void
     {
         $ticket = $this->ticketFor(TicketStatus::New, self::TICKET_AGENT);
+        // Depuis la Task 3, une prise écrit l'agent et l'historique : l'auteur doit exister en base.
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($this->members[self::TICKET_AGENT]);
+        $entityManager->flush();
         $this->workflow()->apply($ticket, 'take');
         $this->assertSame(TicketStatus::Open, $ticket->getStatus());
 
