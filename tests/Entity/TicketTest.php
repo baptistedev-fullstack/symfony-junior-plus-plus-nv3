@@ -63,4 +63,34 @@ class TicketTest extends TestCase
             $this->assertStringStartsNotWith('set', $method->getName(), 'aucun modificateur sur l\'historique');
         }
     }
+
+    public function testAMemberIsTheSameMemberByObjectOrByIdentifier(): void
+    {
+        $alice = new Member('alice@example.com', 'Alice Martin');
+        $this->setId($alice, 7);
+        $aliceReloaded = new Member('alice@example.com', 'Alice Martin');
+        $this->setId($aliceReloaded, 7);
+        $bob = new Member('bob@example.com', 'Bob Lefèvre');
+        $this->setId($bob, 8);
+
+        $this->assertTrue($alice->is($alice), 'même objet');
+        $this->assertTrue($alice->is($aliceReloaded), 'même identifiant, objets différents');
+        $this->assertFalse($alice->is($bob), 'identifiants différents');
+        $this->assertFalse($alice->is(null));
+    }
+
+    public function testTwoUnsavedMembersAreNotTheSameMember(): void
+    {
+        $first = new Member('alice@example.com', 'Alice Martin');
+        $second = new Member('alice@example.com', 'Alice Martin');
+
+        $this->assertTrue($first->is($first));
+        $this->assertFalse($first->is($second), 'deux identifiants nuls ne sont pas égaux');
+        $this->assertFalse($first->is(null));
+    }
+
+    private function setId(Member $member, int $id): void
+    {
+        new \ReflectionProperty(Member::class, 'id')->setValue($member, $id);
+    }
 }

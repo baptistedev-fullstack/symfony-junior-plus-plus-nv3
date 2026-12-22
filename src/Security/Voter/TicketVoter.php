@@ -47,8 +47,8 @@ final class TicketVoter extends Voter
         $roles = $this->roleHierarchy->getReachableRoleNames($token->getRoleNames());
         $isAgent = \in_array(Member::ROLE_AGENT, $roles, true);
         $isManager = \in_array(Member::ROLE_MANAGER, $roles, true);
-        $isRequester = $subject->getRequester() === $user;
-        $isTicketAgent = $subject->getAgent() === $user;
+        $isRequester = $subject->getRequester()->is($user);
+        $isTicketAgent = $subject->getAgent()?->is($user) ?? false;
 
         [$granted, $reason] = match (substr($attribute, \strlen(self::PREFIX))) {
             TicketWorkflow::TAKE => [$isAgent, self::AGENT_ONLY],

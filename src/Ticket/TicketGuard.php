@@ -35,7 +35,7 @@ final readonly class TicketGuard
         $transition = $event->getTransition()->getName();
 
         $user = $this->security->getUser();
-        if ($user instanceof Member && $ticket->getRequester() === $user && \in_array($transition, self::NOT_ON_OWN_TICKET, true)) {
+        if ($user instanceof Member && $ticket->getRequester()->is($user) && \in_array($transition, self::NOT_ON_OWN_TICKET, true)) {
             $event->addTransitionBlocker(new TransitionBlocker('Vous ne pouvez pas traiter votre propre demande.', self::OWN_TICKET));
 
             return;

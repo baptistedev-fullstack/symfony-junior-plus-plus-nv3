@@ -11,6 +11,8 @@ use App\Ticket\TicketWorkflow;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 class AppFixturesTest extends KernelTestCase
 {
@@ -51,27 +53,33 @@ class AppFixturesTest extends KernelTestCase
         }
     }
 
-    public function testEveryHistoryFollowsTheWorkflowDefinition(): void
+    public function testEveryHistoryReplaysThroughTheWorkflowWithTheRightsOfItsActors(): void
     {
-        $transitions = [];
-        foreach (static::getContainer()->get(TicketWorkflow::class)->getDefinition()->getTransitions() as $transition) {
-            $transitions[$transition->getName()] = [$transition->getFroms(), $transition->getTos()];
-        }
+        $workflow = static::getContainer()->get(TicketWorkflow::class);
+        $tokens = static::getContainer()->get(TokenStorageInterface::class);
         $events = static::getContainer()->get(TicketEventRepository::class);
 
-        $checked = 0;
-        foreach ($this->entityManager->getRepository(Ticket::class)->findAll() as $ticket) {
-            foreach ($events->findHistory($ticket) as $event) {
-                $this->assertArrayHasKey($event->getTransition(), $transitions, $ticket->getTitle());
-                $this->assertSame(
-                    $transitions[$event->getTransition()],
-                    [[$event->getFromStatus()->value], [$event->getToStatus()->value]],
-                    $ticket->getTitle().' : '.$event->getTransition(),
-                );
-                ++$checked;
+        $replayed = 0;
+        foreach ($this->entityManager->getRepository(Ticket::class)->findAll() as $stored) {
+            // Un ticket neuf à l'identique, rejoué événement par événement : les gardes et le voter jugent chaque acteur.
+            $ticket = new Ticket($stored->getTitle(), $stored->getDescription(), $stored->getRequester(), $stored->getCreatedAt());
+            foreach ($events->findHistory($stored) as $event) {
+                $actor = $event->getActor();
+                $tokens->setToken(new UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+                $context = $stored->getTitle().' : '.$event->getTransition().' par '.$actor->getEmail();
+
+                $this->assertSame($event->getFromStatus(), $ticket->getStatus(), $context);
+                $this->assertTrue($workflow->can($ticket, $event->getTransition()), $context);
+                $workflow->apply($ticket, $event->getTransition());
+                $this->assertSame($event->getToStatus(), $ticket->getStatus(), $context);
+                if (TicketWorkflow::TAKE === $event->getTransition()) {
+                    $ticket->assignTo($actor);
+                }
+                ++$replayed;
             }
+            $this->assertSame($stored->getStatus(), $ticket->getStatus(), $stored->getTitle());
         }
-        $this->assertGreaterThan(0, $checked);
+        $this->assertGreaterThan(0, $replayed);
     }
 
     public function testAnAgentIsSetOnceTheTicketHasBeenTaken(): void
