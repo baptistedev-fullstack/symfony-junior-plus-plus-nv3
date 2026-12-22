@@ -28,7 +28,7 @@
 #
 # Chaque contrôle est affiché. Le premier écart arrête le script (code 1) avec la valeur attendue et la valeur reçue.
 # Chaque attente est bornée. À la fin, même après un échec ou Ctrl+C, il supprime ses conteneurs, ses volumes et son
-# réseau (docker compose -p junior-plus-plus-nv3-verif down -v) et rien d'autre.
+# réseau (docker compose -p junior-plus-plus-nv3-verif --profile solo down -v), puis vérifie qu'il n'en reste rien et rien d'autre.
 # Variables : ESSAIS_PRISES (nombre de répétitions de l'étape 2, 3 par défaut), VERIF_PROJET (nom du projet Compose),
 # VERIF_GARDER=1 (ne supprime rien à la fin, pour enquêter ; le script dit alors comment tout supprimer).
 # Compatible bash 3.2 (macOS) et Ubuntu 24.04. Demande docker compose 2.24 ou plus, curl 7.71 ou plus, jq et awk.
@@ -43,12 +43,12 @@ projet="${VERIF_PROJET:-junior-plus-plus-nv3-verif}"
 essais_prises="${ESSAIS_PRISES:-3}"
 mot_de_passe='motdepasse'
 
-case "$projet" in
-  junior-plus-plus-nv3 | projet-tcg-m8* | '')
-    echo "ÉCHEC : le projet « $projet » n'est pas à ce script : il supprimerait des données qui ne sont pas les siennes." >&2
-    exit 1
-    ;;
-esac
+# Le script efface des volumes : il n'accepte que son propre nom, avec au plus un suffixe (-[a-z0-9]+), jamais une liste de
+# noms interdits.
+if ! [[ "$projet" =~ ^junior-plus-plus-nv3-verif(-[a-z0-9]+)?$ ]]; then
+  echo "ÉCHEC : le projet « $projet » n'est pas à ce script : seul junior-plus-plus-nv3-verif, éventuellement suivi de -[a-z0-9]+, est accepté." >&2
+  exit 1
+fi
 
 dossier="$(mktemp -d)" || { echo "ÉCHEC : mktemp a échoué." >&2; exit 1; }
 demarre=non
@@ -56,6 +56,21 @@ debut_script=$SECONDS
 
 dc() {
   docker compose -p "$projet" -f compose.yaml -f tests/compose.prod.yaml "$@" < /dev/null
+}
+
+# Ce qui reste du projet, par l'étiquette de Compose : conteneurs, volumes, réseaux. Vide si tout est supprimé.
+restes() {
+  filtre="label=com.docker.compose.project=$projet"
+  docker ps -a --filter "$filtre" --format 'conteneur {{.Names}}'
+  docker volume ls --filter "$filtre" --format 'volume {{.Name}}'
+  docker network ls --filter "$filtre" --format 'réseau {{.Name}}'
+}
+
+# Supprime le projet, profil solo compris (sans lui, Compose laisse app-solo), puis vérifie qu'il ne reste rien.
+supprimer_projet() {
+  dc --profile solo down -v --remove-orphans > "$dossier/arret" 2>&1 || { cat "$dossier/arret" >&2; return 1; }
+  reste="$(restes)"
+  [ -z "$reste" ] || { echo "$reste" >&2; return 1; }
 }
 
 echec() {
@@ -84,10 +99,10 @@ nettoyer() {
       dc logs --no-color --no-log-prefix --tail 25 app worker >&2 2>&1
     fi
     if [ "${VERIF_GARDER:-}" = 1 ]; then
-      echo "VERIF_GARDER=1 : le projet « $projet » est gardé. Pour tout supprimer : docker compose -p $projet down -v --remove-orphans" >&2
+      echo "VERIF_GARDER=1 : le projet « $projet » est gardé. Pour tout supprimer : docker compose -p $projet --profile solo down -v --remove-orphans" >&2
     else
-      dc down -v --remove-orphans > "$dossier/arret" 2>&1 \
-        || { cat "$dossier/arret" >&2; echo "ÉCHEC : le projet « $projet » n'a pas pu être supprimé : docker compose -p $projet down -v --remove-orphans" >&2; [ "$code" -ne 0 ] || code=1; }
+      supprimer_projet \
+        || { echo "ÉCHEC : il reste des éléments du projet « $projet » (listés ci-dessus) : docker compose -p $projet --profile solo down -v --remove-orphans" >&2; [ "$code" -ne 0 ] || code=1; }
     fi
   fi
   rm -rf "$dossier"
@@ -267,10 +282,10 @@ APP_SECRET="$(aleatoire)"
 export APP_PORT APP_SECRET COMPOSE_PROJECT_NAME="$projet"
 site="http://127.0.0.1:$APP_PORT"
 
-if [ -n "$(dc ps -aq 2> /dev/null)" ] || [ -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$projet")" ]; then
+if [ -n "$(restes)" ]; then
   echo "Un lancement précédent a laissé le projet Compose « $projet » (le seul de ce script ; votre projet de développement n'est pas touché) : suppression de ses conteneurs et de ses volumes."
   demarre=oui
-  dc down -v --remove-orphans > /dev/null 2>&1 || echec "le projet « $projet » n'a pas pu être supprimé."
+  supprimer_projet || echec "le projet « $projet » n'a pas pu être supprimé (restes listés ci-dessus)."
 fi
 demarre=oui
 
@@ -299,7 +314,8 @@ grep -qi '^x-debug-token' "$dossier/entetes" && echec "X-Debug-Token en prod" "a
 echo "OK : aucun en-tête du profileur"
 get "$dossier/anonyme" /cette-page-n-existe-pas
 grep -q 'Exception\|Stack Trace' "$dossier/corps" && echec "page 404 en prod" "attendu : la page d'erreur du site" "reçu    : une page de debug"
-echo "OK : la page 404 est celle du site ($statut)"
+verifier "page inconnue d'un anonyme" 404 "$statut"
+echo "OK : la page 404 est celle du site, sans trace de debug"
 mode="$(dc exec -T app curl --silent --show-error --fail --max-time 5 http://localhost:2019/frankenphp/threads | jq -r '[.ThreadDebugStates[] | select(.Name | startswith("Worker"))] | length')" \
   || echec "l'état des fils de FrankenPHP est illisible."
 verifier "fils worker de FrankenPHP (mode worker actif)" 16 "$mode"
@@ -315,11 +331,12 @@ done
 echo "OK : la prod refuse de démarrer avec le secret de dev, ou sans secret"
 
 echo "== 1. Connexions =="
-# Sans Origin, la protection CSRF sans état de la connexion refuse l'envoi : aucune session n'est ouverte.
+# Sans Origin, la protection CSRF sans état de la connexion refuse l'envoi : aucune session n'est ouverte. Vrai compte, bon
+# mot de passe, bon jeton : seule l'absence d'Origin explique le refus (la connexion d'Alice, plus bas, sert de témoin).
 get "$dossier/csrf" /connexion
 jeton="$(champ _csrf_token)"
 statut="$(curl --silent --show-error --max-time 30 --cookie "$dossier/csrf" --cookie-jar "$dossier/csrf" --output /dev/null --write-out '%{http_code}' \
-  --data-urlencode '_username=inconnu@example.com' --data-urlencode "_password=$mot_de_passe" --data-urlencode "_csrf_token=$jeton" "$site/connexion")" || echec "POST sans Origin : curl a échoué."
+  --data-urlencode '_username=alice@example.com' --data-urlencode "_password=$mot_de_passe" --data-urlencode "_csrf_token=$jeton" "$site/connexion")" || echec "POST sans Origin : curl a échoué."
 get "$dossier/csrf" /tickets
 verifier "envoi de la connexion sans Origin : pas de session" "302 /connexion" "$statut $(emplacement)"
 
