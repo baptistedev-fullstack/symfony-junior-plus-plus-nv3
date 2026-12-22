@@ -1,11 +1,16 @@
 <?php
 
-// Usage : php tests/Ticket/apply-in-process.php <id du ticket> <email de l'agent> <instant de départ, en secondes> <pause, en millisecondes>
+// Usage : php tests/Ticket/apply-in-process.php <id du ticket> <email de l'agent> <dossier des signaux>
 //
 // Lancé par TicketDeskConcurrencyTest : un vrai processus, avec son propre noyau et sa propre connexion.
-// Il attend l'instant de départ commun, prend le ticket, puis garde sa transaction ouverte pendant la pause
-// avant de la valider : c'est ce qui rend la course certaine à chaque lancement, au lieu d'une chance sur dix.
-// Il écrit une ligne de JSON : {"result":"ok"} ou {"result":"refused","message":"..."}.
+// Il dialogue avec le test par ses sorties et des fichiers-signaux :
+//   1. ticket chargé (encore « new »), il écrit « READY » puis attend que le fichier « go » existe ;
+//   2. il prend le ticket dans une transaction qu'il garde ouverte, écrit « APPLIED », puis attend le fichier « release » avant de valider ;
+//   3. dernière ligne : {"result":"ok"} ou {"result":"refused","message":"..."}.
+// Le test ne donne « RELEASE » qu'après avoir vu les deux transactions ouvertes en même temps, ou l'un des processus
+// attendre le verrou de l'autre : la course a donc eu lieu, ou le test échoue.
+// Ce test ne prouve que le verrou : il ouvre lui-même la transaction autour du bureau, donc il passe même sans la
+// transaction de TicketDesk (celle-ci est vérifiée par TicketDeskTest).
 
 use App\Entity\Member;
 use App\Entity\Ticket;
@@ -19,8 +24,8 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 require \dirname(__DIR__).'/bootstrap.php';
 
-[, $ticketId, $email, $startAt, $pauseMs] = ($_SERVER['argv'] ?? []) + array_fill(0, 5, null);
-if (!is_numeric($ticketId) || !\is_string($email) || !is_numeric($startAt) || !is_numeric($pauseMs)) {
+[, $ticketId, $email, $signals] = ($_SERVER['argv'] ?? []) + array_fill(0, 4, null);
+if (!is_numeric($ticketId) || !\is_string($email) || !\is_string($signals)) {
     fwrite(\STDERR, "Arguments invalides.\n");
     exit(2);
 }
@@ -38,18 +43,35 @@ if (!$member instanceof Member || !$ticket instanceof Ticket) {
 }
 $container->get(TokenStorageInterface::class)->setToken(new UsernamePasswordToken($member, 'main', $member->getRoles()));
 
-// Tout est chargé : on attend le top de départ, pour que les deux processus entrent ensemble dans le bureau.
-while (microtime(true) < (float) $startAt) {
-    usleep(500);
+function say(string $line): void
+{
+    fwrite(\STDOUT, $line."\n");
+    fflush(\STDOUT);
 }
 
+function waitFor(string $signal): void
+{
+    // Un signal qui ne vient pas ne doit pas bloquer la suite de tests : le test tue de toute façon ce processus.
+    for ($i = 0; $i < 3000 && !file_exists($signal); ++$i) {
+        usleep(10000);
+    }
+    if (!file_exists($signal)) {
+        fwrite(\STDERR, "Signal $signal jamais reçu.\n");
+        exit(3);
+    }
+}
+
+say('READY');
+waitFor($signals.'/go');
+
 try {
-    $entityManager->wrapInTransaction(function () use ($container, $ticket, $pauseMs): void {
+    $entityManager->wrapInTransaction(function () use ($container, $ticket, $signals): void {
         $container->get(TicketDesk::class)->apply($ticket, TicketWorkflow::TAKE);
-        // La transaction reste ouverte : rien n'est visible des autres avant la fin de la pause.
-        usleep((int) $pauseMs * 1000);
+        // La transaction reste ouverte : rien n'est visible des autres avant « RELEASE ».
+        say('APPLIED');
+        waitFor($signals.'/release');
     });
-    echo json_encode(['result' => 'ok']), "\n";
+    say(json_encode(['result' => 'ok'], \JSON_THROW_ON_ERROR));
 } catch (TransitionRefused $e) {
-    echo json_encode(['result' => 'refused', 'message' => $e->getMessage()], \JSON_UNESCAPED_UNICODE), "\n";
+    say(json_encode(['result' => 'refused', 'message' => $e->getMessage()], \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR));
 }

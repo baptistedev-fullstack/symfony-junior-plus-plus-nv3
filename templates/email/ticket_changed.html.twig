@@ -7,7 +7,7 @@
             il passe de « {{ from_status }} » à <strong>« {{ to_status }} »</strong>,
             le {{ occurred_at|date('d/m/Y') }} à {{ occurred_at|date('H:i') }} (heure de Paris).
         </p>
-        {% if comment %}
+        {% if comment is not null %}
             <p>Son commentaire :</p>
             <blockquote style="margin: 0 0 1em; padding-left: 1em; border-left: 3px solid #b6c2d1;">{{ comment|nl2br }}</blockquote>
         {% endif %}

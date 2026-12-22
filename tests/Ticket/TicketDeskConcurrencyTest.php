@@ -17,10 +17,10 @@ use Symfony\Component\Process\Process;
 class TicketDeskConcurrencyTest extends TestCase
 {
     private const string PREFIX = 'concurrence-';
-    private const int PAUSE_MS = 700;
 
     private Connection $db;
     private string $tag;
+    private ?string $signals = null;
 
     protected function setUp(): void
     {
@@ -38,6 +38,10 @@ class TicketDeskConcurrencyTest extends TestCase
     {
         $this->cleanUp(self::PREFIX);
         $this->db->close();
+        if (null !== $this->signals) {
+            array_map('unlink', glob($this->signals.'/*') ?: []);
+            rmdir($this->signals);
+        }
     }
 
     public function testTwoAgentsTakeTheSameTicket(): void
@@ -52,22 +56,54 @@ class TicketDeskConcurrencyTest extends TestCase
         $ticketId = (int) $this->db->fetchOne('SELECT id FROM ticket WHERE title = ?', [$this->tag]);
         $queuedBefore = (int) $this->db->fetchOne("SELECT count(*) FROM messenger_messages WHERE queue_name = 'default'");
 
-        $startAt = microtime(true) + 3.0;
+        $signals = sys_get_temp_dir().'/'.$this->tag;
+        mkdir($signals);
+        $this->signals = $signals;
         $processes = [];
+        $output = ['un' => '', 'deux' => ''];
         foreach (['un', 'deux'] as $name) {
             $processes[$name] = new Process(
-                [\PHP_BINARY, 'tests/Ticket/apply-in-process.php', (string) $ticketId, $this->email($name), (string) $startAt, (string) self::PAUSE_MS],
+                [\PHP_BINARY, 'tests/Ticket/apply-in-process.php', (string) $ticketId, $this->email($name), $signals],
                 \dirname(__DIR__, 2),
                 ['APP_ENV' => 'test'],
-                timeout: 60,
+                timeout: 90,
             );
             $processes[$name]->start();
         }
+        $read = static function () use ($processes, &$output): void {
+            foreach ($processes as $name => $process) {
+                $output[$name] .= $process->getIncrementalOutput();
+            }
+        };
+        $fail = fn (string $why) => $this->fail($why.' Sorties : '.json_encode($output, \JSON_UNESCAPED_UNICODE).' Erreurs : '.implode(' | ', array_map(static fn (Process $p) => $p->getErrorOutput(), $processes)));
+
+        try {
+            // Barrière : les deux ont chargé le ticket, encore « new », avant que quiconque le prenne.
+            $this->waitUntil(function () use ($read, &$output) {
+                $read();
+
+                return 2 === \count(array_filter($output, static fn (string $o) => str_contains($o, "READY\n")));
+            }, $fail, 'Les deux processus ne sont pas prêts à temps.');
+            touch($signals.'/go');
+
+            // La course doit avoir lieu : les deux transactions ouvertes ensemble (sans verrou), ou l'une qui attend
+            // le verrou de l'autre (avec verrou). Sinon, le test échoue au lieu de passer sans rien prouver.
+            $this->waitUntil(function () use ($read, &$output) {
+                $read();
+                $applied = \count(array_filter($output, static fn (string $o) => str_contains($o, "APPLIED\n")));
+
+                return 2 === $applied || ($applied >= 1 && $this->aBackendWaitsForALock());
+            }, $fail, 'Les deux processus ne se sont pas croisés (ni deux transactions ouvertes, ni une attente de verrou).');
+        } finally {
+            touch($signals.'/release');
+        }
+
         $results = [];
         foreach ($processes as $name => $process) {
             $process->wait();
             $this->assertSame(0, $process->getExitCode(), $name.' : '.$process->getErrorOutput().$process->getOutput());
-            $results[$name] = json_decode(trim($process->getOutput()), true, flags: \JSON_THROW_ON_ERROR);
+            $lines = explode("\n", trim($output[$name].$process->getIncrementalOutput()));
+            $results[$name] = json_decode((string) end($lines), true, flags: \JSON_THROW_ON_ERROR);
         }
 
         $outcomes = array_column($results, 'result');
@@ -82,6 +118,27 @@ class TicketDeskConcurrencyTest extends TestCase
         $this->assertSame($this->email($winner), $this->db->fetchOne('SELECT m.email FROM ticket t JOIN member m ON m.id = t.agent_id WHERE t.id = ?', [$ticketId]));
         $this->assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM ticket_event WHERE ticket_id = ?', [$ticketId]), 'Une seule ligne d\'historique.');
         $this->assertSame($queuedBefore + 1, (int) $this->db->fetchOne("SELECT count(*) FROM messenger_messages WHERE queue_name = 'default'"), 'Un seul message.');
+    }
+
+    /**
+     * @param \Closure():bool        $condition
+     * @param \Closure(string):never $fail
+     */
+    private function waitUntil(\Closure $condition, \Closure $fail, string $why, float $seconds = 30.0): void
+    {
+        $deadline = microtime(true) + $seconds;
+        while (!$condition()) {
+            if (microtime(true) > $deadline) {
+                $fail($why);
+            }
+            usleep(20000);
+        }
+    }
+
+    /** Vu par une troisième connexion : un processus attend un verrou de ligne d'un autre (SELECT ... FOR UPDATE, ou UPDATE sans verrou). */
+    private function aBackendWaitsForALock(): bool
+    {
+        return (int) $this->db->fetchOne("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0;
     }
 
     private function email(string $name): string

@@ -123,6 +123,8 @@ final readonly class TicketDesk
         if (!mb_check_encoding($comment, 'UTF-8') || str_contains($comment, "\0")) {
             return [null, false];
         }
+        // Un formulaire envoie « \r\n » : le navigateur compte un caractère, pas deux. Tout devient « \n » avant de compter.
+        $comment = str_replace(["\r\n", "\r"], "\n", $comment);
         $trimmed = preg_replace('/^[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', $comment) ?? $comment;
 
         return ['' === $trimmed ? null : $trimmed, true];

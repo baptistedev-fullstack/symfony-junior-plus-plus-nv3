@@ -43,6 +43,9 @@ class SendTicketEmailTest extends DeskTestCase
             $this->assertStringContainsString($link, $body);
             $this->assertStringContainsString('Chloé Durand', $body);
             $this->assertStringNotContainsString('resolved', $body);
+            $this->assertStringContainsString('Son commentaire', $body);
+            // L'horloge est figée à 10:00 UTC : l'email donne l'heure de Paris.
+            $this->assertStringContainsString('04/01/2027 à 11:00', $body);
         }
         // HTML : le commentaire est échappé, ses lignes sont gardées.
         $this->assertStringNotContainsString('<script>', $html);
@@ -51,7 +54,7 @@ class SendTicketEmailTest extends DeskTestCase
         $this->assertStringContainsString('<a href="'.$link.'"', $html);
         // Texte : tel que saisi, sans entités.
         $this->assertStringContainsString(self::COMMENT, $text);
-        // Le titre saisi est échappé dans la page HTML.
+        // Le retour à la ligne du titre ne reste pas dans le HTML ; son échappement est vérifié par testTheTitleIsEscapedInTheHtml.
         $this->assertStringNotContainsString("Écran noir\r\nBcc", $html);
     }
 
@@ -76,8 +79,20 @@ class SendTicketEmailTest extends DeskTestCase
 
         $this->deliver();
 
-        $this->assertStringNotContainsString('Commentaire', (string) $this->email()->getTextBody());
-        $this->assertStringNotContainsString('Commentaire', (string) $this->email()->getHtmlBody());
+        $this->assertStringNotContainsString('Son commentaire', (string) $this->email()->getTextBody());
+        $this->assertStringNotContainsString('Son commentaire', (string) $this->email()->getHtmlBody());
+    }
+
+    public function testACommentOfZeroIsStillShown(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Open, 'chloe@example.com');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::RESOLVE, '0');
+
+        $this->deliver();
+
+        $this->assertStringContainsString("Son commentaire :\n0", (string) $this->email()->getTextBody());
+        $this->assertStringContainsString('<blockquote', (string) $this->email()->getHtmlBody());
     }
 
     public function testAMissingEventIsAcknowledged(): void

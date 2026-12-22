@@ -195,6 +195,9 @@ class TicketDeskTest extends DeskTestCase
         yield 'espaces Unicode retirés des bords' => [$unicodeSpaces.'Réglé.'.$unicodeSpaces, 'Réglé.'];
         yield 'espace du milieu gardé' => ['Une  ligne'."\n\n".'et une autre', 'Une  ligne'."\n\n".'et une autre'];
         yield '2 000 caractères' => [str_repeat('a', 2000), str_repeat('a', 2000)];
+        yield 'retours à la ligne \r\n comptés pour un, 2 000 caractères' => [str_repeat("x\r\n", 999).'xy', str_repeat("x\n", 999).'xy'];
+        yield 'retours à la ligne \r\n comptés pour un, 2 001 caractères' => [str_repeat("x\r\n", 999).'xyz', null, $tooLong];
+        yield 'retour à la ligne \r seul converti' => ["Ligne 1\rLigne 2", "Ligne 1\nLigne 2"];
         yield '2 001 caractères' => [str_repeat('a', 2001), null, $tooLong];
         yield '2 000 caractères, espaces des bords non comptés' => ['  '.str_repeat('a', 2000).$unicodeSpaces, str_repeat('a', 2000)];
         yield '2 000 caractères de 2 octets (4 000 octets)' => [str_repeat('é', 2000), str_repeat('é', 2000)];
