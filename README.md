@@ -171,7 +171,7 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 - **Un double clic sur « Envoyer » à l'ouverture peut créer deux tickets.** Le verrou protège les changements d'état d'un ticket qui existe, pas sa création. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-double-clic-à-louverture).
 - **Le commentaire tapé est perdu après un refus** (ticket changé entre-temps, texte refusé par le serveur, jeton expiré) : la page recharge sans lui. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-commentaire-tapé-et-un-refus).
 - **Aucun email n'est envoyé à l'ouverture d'un ticket** : il n'y a pas de transition, donc personne n'est prévenu qu'une demande attend un agent. Voir [la fiche 7](docs/formations/07-notifications.md#aucun-email-à-louverture).
-- **Un ticket clos ne peut pas être rouvert** (`reopen` ne part que de `resolved`), même par le demandeur qui ne voulait pas qu'on le clôt. Voir [la fiche 7](docs/formations/07-notifications.md#un-ticket-clos-ne-se-rouvre-pas).
+- **Un ticket clos ne peut pas être rouvert** (`reopen` ne part que de `resolved`), même par le demandeur qui ne voulait pas qu'on le close. Voir [la fiche 7](docs/formations/07-notifications.md#un-ticket-clos-ne-se-rouvre-pas).
 
 **L'historique :**
 

@@ -70,7 +70,7 @@ class AppFixtures extends Fixture
         $add('Demande d\'un second écran', 'Je travaille souvent sur deux documents à la fois : un second écran m\'aiderait beaucoup.', $alice, [
             [TicketWorkflow::TAKE, $chloe, null],
             [TicketWorkflow::ASK, $chloe, 'Quelle taille d\'écran vous faut-il ?'],
-            [TicketWorkflow::RESUME, $chloe, 'Pas de réponse depuis trois jours : je reprends avec le modèle standard de 24 pouces.'],
+            [TicketWorkflow::RESUME, $chloe, 'Pas de réponse : je reprends avec le modèle standard de 24 pouces.'],
         ]);
         $add('L\'imprimante du 2e étage n\'imprime plus', 'Le travail part, mais rien ne sort. Le voyant orange clignote.', $bob, [
             [TicketWorkflow::TAKE, $chloe, null],

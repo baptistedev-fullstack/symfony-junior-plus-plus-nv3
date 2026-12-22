@@ -253,6 +253,13 @@ compter_emails() {
   emails="$(printf '%s' "$reponse" | jq -er '.messages_count')" || echec "réponse de Mailpit illisible" "attendu : messages_count" "reçu    : $reponse"
 }
 
+# emails_du_ticket <ticket> : tous les emails du ticket, quel que soit le destinataire (aucun filtre « to: »).
+emails_du_ticket() {
+  reponse="$(curl --silent --show-error --fail --max-time 10 --get --data-urlencode "query=subject:\"Ticket n° $1 :\"" "$mailpit/api/v1/search")" \
+    || echec "Mailpit ne répond pas sur $mailpit." "Voir : docker compose -p $projet logs mailer"
+  emails="$(printf '%s' "$reponse" | jq -er '.messages_count')" || echec "réponse de Mailpit illisible" "attendu : messages_count" "reçu    : $reponse"
+}
+
 # attendre_email <destinataire> <ticket> <nombre attendu> <secondes au plus> : le nombre est atteint, sans le dépasser.
 attendre_email() {
   depart=$SECONDS
@@ -532,6 +539,8 @@ attendre_email chloe@example.com "$ticket_cloture" 1 60
 relire_emails alice@example.com "$ticket_cloture" 3 4
 relire_emails chloe@example.com "$ticket_cloture" 1 0
 relire_emails emma@example.com "$ticket_cloture" 0 0
+emails_du_ticket "$ticket_cloture"
+verifier "tous les emails du ticket $ticket_cloture, sans filtre de destinataire (2 avant la clôture + 2 de la clôture)" 4 "$emails"
 verifier "messages restants dans la file" 0 "$(file_attente)"
 
 echo "== 5 ter. Une reprise sans réponse : le demandeur est prévenu, Répondre et Reprendre ne vont jamais à la même personne =="

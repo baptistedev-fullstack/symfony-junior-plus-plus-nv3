@@ -145,7 +145,7 @@ Une fois le ticket « En cours », « Résoudre » redevient possible : un ticke
 1. Affichez le diagramme : `php bin/console workflow:dump ticket --dump-format=mermaid` (avec Docker, ajoutez `docker compose exec app` devant). Comparez-le à [docs/diagramme.md](../diagramme.md).
 2. Regardez le service : `php bin/console debug:container state_machine.ticket --env=prod --no-debug` (avec une variable `APP_SECRET` quelconque). La classe est `Symfony\Component\Workflow\StateMachine`. En mode debug, `debug.state_machine.ticket` (un `TraceableWorkflow`) l'enveloppe pour le profileur.
 3. Dans `TicketWorkflow`, donnez deux arrivées à `take` comme ci-dessus, puis `php bin/console lint:container` : l'erreur citée plus haut. Remettez la ligne (`git checkout src/Ticket/TicketWorkflow.php`).
-4. Lancez `php bin/phpunit --filter StatusWritersTest`, puis ajoutez dans l'action `show()` de `TicketController` la ligne `$ticket->setStatus(TicketStatus::Closed);` : le test échoue et donne `Controller/TicketController.php:91` (le fichier et la ligne). Retirez-la.
+4. Lancez `php bin/phpunit --filter StatusWritersTest`, puis ajoutez dans l'action `show()` de `TicketController` la ligne `$ticket->setStatus(TicketStatus::Closed);` : le test échoue et nomme le fichier et la ligne fautifs (dans `TicketController`). Retirez-la.
 
 ## Commandes officielles utilisées
 

@@ -124,7 +124,7 @@ Documentation officielle : [les transactions Doctrine](https://www.doctrine-proj
 
 ## À retenir
 
-- Quatre écritures, une transaction : tout ou rien.
+- Toutes les écritures (état, agent, historique, messages en file), une transaction : tout ou rien.
 - Le composant Workflow lit l'état en mémoire : sans relecture verrouillée, deux agents peuvent « prendre » le même ticket.
 - `refresh()` avec `PESSIMISTIC_WRITE` relit **et** verrouille : le second attend, puis lit la vérité.
 - Un échec dans `wrapInTransaction()` ferme l'EntityManager : on redirige tout de suite.

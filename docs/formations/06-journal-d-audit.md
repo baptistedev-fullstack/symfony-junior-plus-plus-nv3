@@ -91,7 +91,7 @@ L'historique est **protégé par l'application**, pas par la base. La table `tic
 ## À essayer
 
 1. Prenez un ticket « Nouveau » comme `chloe@example.com` : une ligne apparaît dans « Historique », avec l'heure de Paris.
-2. Comptez les lignes : `docker compose exec database psql -U app -d app -c "SELECT count(*) FROM ticket_event"` (18 après le chargement des fixtures).
+2. Comptez les lignes : `docker compose exec database psql -U app -d app -c "SELECT count(*) FROM ticket_event"` (20 après le chargement des fixtures).
 3. Lancez `php bin/phpunit --filter 'TicketDeskTest::testAFailureAfterTheChangeRollsEverythingBack'` : aucun reste.
 4. Cherchez qui crée des lignes : `grep -rn "new TicketEvent" src` ne trouve que `TicketHistory` (le vrai parcours) et `AppFixtures` (les données de démonstration).
 

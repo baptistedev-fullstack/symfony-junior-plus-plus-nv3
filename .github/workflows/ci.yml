@@ -65,6 +65,8 @@ jobs:
             echo "::error::une extension qui n'est pas dans la liste est chargée"
             exit 1
           fi
+          # Les assertions doivent être actives : sinon leurs lignes comptent comme non couvertes (voir « ini-values »).
+          [ "$(php -r 'echo ini_get("zend.assertions");')" = "1" ] || { echo "::error::zend.assertions ne vaut pas 1"; exit 1; }
           for extension in pcov pdo_pgsql pcntl intl; do
             grep -qx "$extension" "$RUNNER_TEMP/extensions.txt" || { echo "::error::l'extension $extension manque"; exit 1; }
           done

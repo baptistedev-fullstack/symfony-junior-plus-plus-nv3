@@ -175,7 +175,7 @@ Résultat mesuré, refait avec la transition `resume` : `diff` ne trouve **aucun
 Deux contrôles plus loin :
 
 - **Le contrôle peut échouer.** Dans la copie, changer `description: Clos` en `description: Fermé` fait apparaître la différence (`"description": "Clos"` contre `"description": "Fermé"`). Un piège rencontré en le faisant : Symfony recompile le conteneur quand un fichier de configuration est **plus récent** que le cache. Remettre l'ancien fichier à la main (un `mv` conserve la date ancienne) ne recompile rien, et le script lit l'ancien conteneur. `touch` sur le fichier, ou `cache:clear`, règle cela.
-- **Toute la suite de tests passe dans la copie** : 604 tests (tous ceux du niveau à ce moment-là), sans dépréciation. Les tests du workflow, des gardes, de l'historique, du verrou, des pages et des emails ne voient pas la différence entre les deux façons de déclarer.
+- **Toute la suite de tests passe dans la copie** : 604 tests (toute la suite au moment de l'essai), sans dépréciation. Les tests du workflow, des gardes, de l'historique, du verrou, des pages et des emails ne voient pas la différence entre les deux façons de déclarer.
 
 Ce que la comparaison ne couvre pas : le journal d'audit du composant (`auditTrail`, désactivé ici) et ce qui ne se lit pas dans la définition.
 

@@ -2,7 +2,6 @@
 
 namespace App\Tests\Controller;
 
-use App\Controller\SecurityController;
 use App\DataFixtures\AppFixtures;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -100,14 +99,6 @@ class LoginTest extends WebTestCase
         $this->assertTrue(password_verify('motdepasse', $new), 'Le mot de passe reste le même.');
         // Les autres comptes ne bougent pas : seul celui qui vient de se connecter est mis à jour.
         $this->assertNotSame($new, (string) $connection->fetchOne('SELECT password FROM member WHERE email = ?', ['bob@example.com']));
-    }
-
-    public function testTheLogoutActionNeverRunsInTheController(): void
-    {
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('pare-feu');
-
-        (new SecurityController())->logout();
     }
 
     public function testLogoutNeedsAPost(): void

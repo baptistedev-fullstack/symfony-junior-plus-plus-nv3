@@ -16,7 +16,7 @@ Trois composants Symfony y travaillent :
 
 Envoyer l'email pendant la requête a deux défauts. D'abord, une panne du serveur d'email ferait échouer le changement d'état, qui n'a pourtant rien à voir. Ensuite, l'agent attendrait la fin de l'envoi avant de voir sa page. Avec une file, la requête est courte, et une panne d'email se rattrape plus tard (le changement d'état est déjà enregistré).
 
-La file est dans **la même base** que les tickets, avec **la même connexion** (`doctrine://default`). C'est ce qui permet le point central de la [fiche 5](05-transaction-et-verrou.md) : le message sont écrits dans la transaction du changement d'état. Si elle est annulée, **tous les messages le sont avec elle** (un test fait échouer la mise en file du second message d'une clôture : le premier disparaît aussi) ; si elle réussit, les messages existent, et la ligne d'historique qu'ils désignent aussi.
+La file est dans **la même base** que les tickets, avec **la même connexion** (`doctrine://default`). C'est ce qui permet le point central de la [fiche 5](05-transaction-et-verrou.md) : les messages sont écrits dans la transaction du changement d'état. Si elle est annulée, **tous les messages le sont avec elle** (un test fait échouer la mise en file du second message d'une clôture : le premier disparaît aussi) ; si elle réussit, les messages existent, et la ligne d'historique qu'ils désignent aussi.
 
 ## Où le voir dans ce projet
 
@@ -74,6 +74,8 @@ Un message ne porte que deux identifiants : celui de la **ligne d'historique** (
 **Pourquoi un message par destinataire.** Quand un responsable clôt, il y a deux emails. Déduit du fonctionnement de Messenger, non essayé sur l'ancien code avec un vrai worker : avec un seul message pour les deux, le handler enverrait le premier, puis le second : si le second échouait, Messenger rejouerait le message entier, et **le premier email repartirait à chaque nouvelle tentative**. Avec un message par personne, un échec n'en rejoue qu'un. [testASecondEmailThatFailsDoesNotSendTheFirstAgain](../../tests/Ticket/TicketNotifierTest.php) le montre : le courrier du second destinataire échoue, le message est rejoué, et chacun a reçu exactement un email (le handler est appelé à la main avec un faux Mailer ; aucun vrai worker n'a été tué ni arrêté pour cet essai). Le prix : un champ de plus dans le message, et un message de plus dans la file.
 
 **Ce que le handler revérifie.** Le message nomme un destinataire, mais le handler ne lui fait pas confiance : il recalcule `recipientsOf()` pour la ligne d'historique, et n'écrit que si le destinataire du message en fait partie. Un message qui nomme une autre personne, ou l'auteur de l'action, ne produit aucun email (deux tests). Si la ligne ou le membre a disparu, le handler acquitte sans erreur : réessayer ne servirait à rien.
+
+**Changer la forme du message.** Le message est sérialisé par le sérialiseur de PHP : un message mis en file avant le changement de sa classe se relit avec une propriété non initialisée, échoue, épuise ses tentatives et finit dans `failed`. Avant de changer la forme de `TicketChanged`, videz la file (laissez le worker la consommer).
 
 **Ce que dit l'email.** Le même gabarit sert à tous : il donne l'auteur, le ticket, l'action (« Clôture », « Reprise sans réponse »…), l'état d'avant et l'état d'après, le commentaire s'il y en a un, et un lien vers le ticket. L'email de clôture envoyé au demandeur dit que le ticket est « Clos » ; il n'invite à aucune action (un ticket clos n'en propose plus), et un test vérifie qu'aucun texte comme « Répondre » ou « Rouvrir » n'y figure.
 
@@ -143,7 +145,7 @@ Symfony 8.2 ajoute aussi une option `rate_limiter` sur les transports du **Maile
 
 ### Un ticket clos ne se rouvre pas
 
-**Lu dans le code** (la définition du workflow). `closed` n'a aucune transition de sortie : **un ticket clos ne peut pas être rouvert**, même par le demandeur qui ne voulait pas qu'on le clôt ; `reopen` ne part que de `resolved`. Depuis que le demandeur est prévenu quand un responsable clôt, il le sait tout de suite, mais il ne peut toujours rien y changer : il doit ouvrir un nouveau ticket.
+**Lu dans le code** (la définition du workflow). `closed` n'a aucune transition de sortie : **un ticket clos ne peut pas être rouvert**, même par le demandeur qui ne voulait pas qu'on le close ; `reopen` ne part que de `resolved`. Depuis que le demandeur est prévenu quand un responsable clôt, il le sait tout de suite, mais il ne peut toujours rien y changer : il doit ouvrir un nouveau ticket.
 
 ### Aucun email à l'ouverture
 

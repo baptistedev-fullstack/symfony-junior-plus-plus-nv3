@@ -23,7 +23,7 @@ messenger:
         failed:
             dsn: '%env(MESSENGER_FAILED_DSN)%'
             # Sans « sign: true » : après un changement d'APP_SECRET, Messenger refuserait la signature des messages
-            # gardés et les supprimerait. Le message d'origine ne porte qu'un identifiant, mais Messenger y ajoute le texte de l'erreur,
+            # gardés et les supprimerait. Le message d'origine ne porte que deux identifiants (la ligne d'historique et le destinataire), mais Messenger y ajoute le texte de l'erreur,
             # qui peut citer l'adresse du destinataire. « async » n'est pas signé non plus.
             # Par défaut, un message rejoué ici est supprimé après trois nouvelles tentatives : rejouer la file
             # pendant la panne perdrait des emails. Avec ce nombre, il y reste jusqu'à l'envoi ou à « messenger:failed:remove ».
