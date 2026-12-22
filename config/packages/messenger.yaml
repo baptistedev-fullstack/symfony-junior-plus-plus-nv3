@@ -10,7 +10,6 @@ messenger:
         # failed:
         #     dsn: 'doctrine://default?queue_name=failed'
         #     sign: true
-        sync: 'sync://'
 
     routing:
         # Route your messages to the transports

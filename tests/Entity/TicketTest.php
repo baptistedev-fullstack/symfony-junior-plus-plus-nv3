@@ -51,4 +51,16 @@ class TicketTest extends TestCase
         $this->assertSame(['ROLE_USER'], (new Member('alice@example.com', 'Alice Martin'))->getRoles());
         $this->assertSame(['ROLE_MANAGER', 'ROLE_USER'], (new Member('emma@example.com', 'Emma Laurent', ['ROLE_MANAGER']))->getRoles());
     }
+
+    public function testAnEventCannotBeModified(): void
+    {
+        $class = new \ReflectionClass(TicketEvent::class);
+
+        foreach ($class->getProperties() as $property) {
+            $this->assertTrue($property->isReadOnly(), $property->getName().' doit être en lecture seule');
+        }
+        foreach ($class->getMethods() as $method) {
+            $this->assertStringStartsNotWith('set', $method->getName(), 'aucun modificateur sur l\'historique');
+        }
+    }
 }
