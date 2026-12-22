@@ -2,7 +2,7 @@
 
 Ce guide accompagne la lecture du code. Vous n'avez rien à écrire : ouvrez chaque fiche à côté des fichiers qu'elle cite et suivez les liens. Chaque fiche propose quelques essais à faire soi-même.
 
-Ce niveau est un outil de suivi de tickets d'assistance. Il a une base PostgreSQL, des comptes avec trois rôles, une file de messages et un serveur d'email de développement (Mailpit). Son centre est le parcours d'un ticket : six états, sept transitions, et ce qu'il faut pour que ce parcours reste juste quand plusieurs personnes agissent en même temps.
+Ce niveau est un outil de suivi de tickets d'assistance. Il a une base PostgreSQL, des comptes avec trois rôles, une file de messages et un serveur d'email de développement (Mailpit). Son centre est le parcours d'un ticket : six états, huit transitions, et ce qu'il faut pour que ce parcours reste juste quand plusieurs personnes agissent en même temps.
 
 ## Ce que vous saurez expliquer à la fin
 
@@ -12,7 +12,7 @@ Ce niveau est un outil de suivi de tickets d'assistance. Il a une base PostgreSQ
 - Dans quel ordre les événements d'une transition partent, et ce que font `before`, `after` et `!workflow.announce`.
 - Pourquoi deux agents qui prennent le même ticket au même instant le prennent tous les deux sans verrou, avec les chiffres, et ce que le verrou change.
 - Pourquoi l'historique et l'email en file sont écrits dans la même transaction que l'état.
-- Ce qui se passe quand l'envoi d'un email échoue, et les deux limites qui restent (un email peut partir deux fois, aucun email à l'ouverture).
+- Ce qui se passe quand l'envoi d'un email échoue, et les limites qui restent (un email peut partir deux fois, aucun email à l'ouverture, un ticket clos ne se rouvre pas).
 - Comment tester un processus par couches, et pourquoi un test qui réussit ne prouve rien tant qu'on ne l'a pas vu échouer.
 
 ## Ordre de lecture
@@ -64,10 +64,10 @@ Suivons `POST /tickets/1/take` : Chloé, une agente, prend un ticket « Nouveau 
 | 10 | [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php), [TicketStatus.php](../../src/Ticket/TicketStatus.php) | La définition : `take` va de `new` à `open` ([fiches 1 et 2](01-machine-a-etats.md)) |
 | 11 | [src/Ticket/TicketAssignment.php](../../src/Ticket/TicketAssignment.php) | Écoute `transition` pour `take` seulement : Chloé devient l'agent du ticket |
 | 12 | [src/Ticket/TicketHistory.php](../../src/Ticket/TicketHistory.php) | Écoute `completed` : écrit la ligne d'historique, avec l'état d'avant et l'état d'après ([fiche 6](06-journal-d-audit.md)) |
-| 13 | [src/Ticket/TicketNotifier.php](../../src/Ticket/TicketNotifier.php) | Écoute `completed`, **après** `TicketHistory` : met un message `TicketChanged` en file, sauf si personne n'est à prévenir ([fiche 4](04-evenements-et-ecouteurs.md)) |
-| 14 | [src/Message/TicketChanged.php](../../src/Message/TicketChanged.php) | Le message : l'identifiant de la ligne d'historique, rien d'autre |
+| 13 | [src/Ticket/TicketNotifier.php](../../src/Ticket/TicketNotifier.php) | Écoute `completed`, **après** `TicketHistory` : met en file un message `TicketChanged` par destinataire, aucun si personne n'est à prévenir ([fiche 4](04-evenements-et-ecouteurs.md)) |
+| 14 | [src/Message/TicketChanged.php](../../src/Message/TicketChanged.php) | Le message : l'identifiant de la ligne d'historique et celui du destinataire, rien d'autre |
 
-Au bout de `apply()`, Doctrine écrit d'un coup l'état, l'agent, la ligne d'historique et le message en file, puis valide. Si quelque chose a échoué avant, rien de cela n'existe.
+Au bout de `apply()`, Doctrine écrit d'un coup l'état, l'agent, la ligne d'historique et les messages en file, puis valide. Si quelque chose a échoué avant, rien de cela n'existe.
 
 ### La réponse, puis l'email
 
@@ -76,7 +76,7 @@ Au bout de `apply()`, Doctrine écrit d'un coup l'état, l'agent, la ligne d'his
 | 15 | [TicketController::transition()](../../src/Controller/TicketController.php) | Un message « Le ticket est maintenant « En cours » », puis une redirection 303 vers la page du ticket. Après un refus, la même redirection avec un message d'erreur |
 | 16 | [config/packages/messenger.yaml](../../config/packages/messenger.yaml) | La file `async`, dans la même base ; les nouvelles tentatives ; la file `failed` ([fiche 7](07-notifications.md)) |
 | 17 | [compose.yaml](../../compose.yaml) | Le service `worker` lit la file |
-| 18 | [src/MessageHandler/SendTicketEmail.php](../../src/MessageHandler/SendTicketEmail.php) | Relit la ligne, demande à `TicketNotifier::recipientOf()` qui prévenir, envoie l'email |
+| 18 | [src/MessageHandler/SendTicketEmail.php](../../src/MessageHandler/SendTicketEmail.php) | Relit la ligne et le destinataire, vérifie avec `TicketNotifier::recipientsOf()` qu'il fait partie des personnes à prévenir, envoie l'email |
 | 19 | [templates/email/ticket_changed.html.twig](../../templates/email/ticket_changed.html.twig) | Le texte de l'email ; le lien mène à la page du ticket |
 | 20 | [config/packages/rate_limiter.yaml](../../config/packages/rate_limiter.yaml) | Le worker attend un peu entre deux emails, sans erreur |
 

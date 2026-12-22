@@ -10,7 +10,7 @@ Le but n'est pas le suivi de tickets, mais **ce qu'il faut savoir quand un objet
 - **tout faire ou rien faire** : l'état, l'historique et l'email en file dans une seule transaction, avec un verrou quand deux personnes agissent au même instant ;
 - **garder une trace** : une ligne d'historique par changement d'état ;
 - **prévenir par email** sans ralentir la requête, avec Messenger, Mailer et une limite d'envoi ;
-- **tester un processus** : 252 cas de droits, deux vrais processus en concurrence, et un parcours réel sur l'image Docker.
+- **tester un processus** : 288 cas de droits, deux vrais processus en concurrence, et un parcours réel sur l'image Docker.
 
 Ce dépôt se lit : le code d'un côté, la documentation de l'autre. Commencez par [le guide de formation](docs/formations/index.md).
 
@@ -130,11 +130,11 @@ Elle porte les étiquettes `dev` et `sha-<commit>`, jamais `latest` : **c'est un
 | `app_ticket_index` | `GET` | `/tickets` | La liste des tickets visibles, filtrée par `?etat=` et paginée par `?page=` |
 | `app_ticket_new` | `GET`, `POST` | `/tickets/nouveau` | Ouvrir un ticket |
 | `app_ticket_show` | `GET` | `/tickets/{id}` | Un ticket : ses informations, ses actions possibles, son historique |
-| `app_ticket_transition` | `POST` | `/tickets/{id}/{transition}` | Faire une transition (`take`, `ask`, `answer`, `resolve`, `reopen`, `close`, `cancel`) |
+| `app_ticket_transition` | `POST` | `/tickets/{id}/{transition}` | Faire une transition (`take`, `ask`, `answer`, `resume`, `resolve`, `reopen`, `close`, `cancel`) |
 
 Un test, [DocsConsistencyTest](tests/Docs/DocsConsistencyTest.php), compare ce tableau au routeur (`php bin/console debug:router`). La route interne `_preview_error` n'est pas listée.
 
-Le parcours d'un ticket est dessiné dans [docs/diagramme.md](docs/diagramme.md), avec le tableau des sept transitions : le diagramme est la sortie de `workflow:dump`, et un test échoue s'il s'écarte du code.
+Le parcours d'un ticket est dessiné dans [docs/diagramme.md](docs/diagramme.md), avec le tableau des huit transitions : le diagramme est la sortie de `workflow:dump`, et un test échoue s'il s'écarte du code.
 
 ## Les contrôles de qualité
 
@@ -160,7 +160,7 @@ Un script joue le **parcours réel** d'un ticket sur l'image construite, en prod
 bash tests/verifier-tickets.sh
 ```
 
-Il construit l'image, lance sa propre pile Docker (un projet Compose à part, jamais celui du développement), puis essaie : la connexion, et le fait que douze connexions réussies de suite ne sont pas freinées (le blocage du sixième échec est testé par `LoginTest`, pas par le script), dix prises simultanées du même ticket par dix sessions (une seule gagne), l'email compté dans Mailpit, un refus suivi d'une requête réussie, le worker arrêté puis relancé, Mailpit arrêté puis relancé. Il supprime tout à la fin, même sur Ctrl+C. Il dure environ deux minutes et demie. Voir [la fiche 8](docs/formations/08-tester-un-processus.md).
+Il construit l'image, lance sa propre pile Docker (un projet Compose à part, jamais celui du développement), puis essaie : la connexion, et le fait que douze connexions réussies de suite ne sont pas freinées (le blocage du sixième échec est testé par `LoginTest`, pas par le script), dix prises simultanées du même ticket par dix sessions (une seule gagne), l'email compté dans Mailpit, une clôture par la responsable (deux emails exactement : le demandeur et l'agent), une reprise sans réponse, un refus suivi d'une requête réussie, le worker arrêté puis relancé, Mailpit arrêté puis relancé. Il supprime tout à la fin, même sur Ctrl+C. Il dure environ deux minutes et demie. Voir [la fiche 8](docs/formations/08-tester-un-processus.md).
 
 ## Limites connues
 
@@ -171,8 +171,7 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 - **Un double clic sur « Envoyer » à l'ouverture peut créer deux tickets.** Le verrou protège les changements d'état d'un ticket qui existe, pas sa création. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-double-clic-à-louverture).
 - **Le commentaire tapé est perdu après un refus** (ticket changé entre-temps, texte refusé par le serveur, jeton expiré) : la page recharge sans lui. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-commentaire-tapé-et-un-refus).
 - **Aucun email n'est envoyé à l'ouverture d'un ticket** : il n'y a pas de transition, donc personne n'est prévenu qu'une demande attend un agent. Voir [la fiche 7](docs/formations/07-notifications.md#aucun-email-à-louverture).
-- **Un ticket en attente ne sort de cet état que par la réponse du demandeur** ; ni l'agent ni un responsable ne peuvent le relancer, le résoudre ou le clore. Lu dans le code, voir [la fiche 1](docs/formations/01-machine-a-etats.md#un-ticket-en-attente-ne-se-relance-pas).
-- **Quand un responsable clôt un ticket, le demandeur n'est pas prévenu** : l'email va à l'agent. Et un ticket clos ne peut pas être rouvert (`reopen` ne part que de `resolved`). Voir [la fiche 7](docs/formations/07-notifications.md#le-demandeur-nest-pas-prévenu-dune-clôture).
+- **Un ticket clos ne peut pas être rouvert** (`reopen` ne part que de `resolved`), même par le demandeur qui ne voulait pas qu'on le clôt. Voir [la fiche 7](docs/formations/07-notifications.md#un-ticket-clos-ne-se-rouvre-pas).
 
 **L'historique :**
 
@@ -199,8 +198,8 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 | [4. Les événements et les écouteurs](docs/formations/04-evenements-et-ecouteurs.md) | L'ordre des événements, `before` / `after`, `!workflow.announce`, le répartiteur compilé |
 | [5. La transaction et le verrou](docs/formations/05-transaction-et-verrou.md) | La course montrée puis réglée, l'EntityManager fermé |
 | [6. Le journal d'audit](docs/formations/06-journal-d-audit.md) | Ce qui est écrit, pourquoi dans la même transaction, la limite |
-| [7. Les notifications](docs/formations/07-notifications.md) | Messenger, nouvelles tentatives, limite d'envoi, double envoi possible |
-| [8. Tester un processus](docs/formations/08-tester-un-processus.md) | La matrice de 252 cas, la course, le parcours réel, la doc testée |
+| [7. Les notifications](docs/formations/07-notifications.md) | Messenger (un message par destinataire), nouvelles tentatives, limite d'envoi, double envoi possible |
+| [8. Tester un processus](docs/formations/08-tester-un-processus.md) | La matrice de 288 cas, la course, le parcours réel, la doc testée |
 | [docs/diagramme.md](docs/diagramme.md) | Le diagramme des états et le tableau des transitions |
 | [docs/arborescence.md](docs/arborescence.md) | Chaque dossier et fichier du projet |
 | [docs/base-de-donnees.md](docs/base-de-donnees.md) | Les tables, les relations, les données de démonstration |

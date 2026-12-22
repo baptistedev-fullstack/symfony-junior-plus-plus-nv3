@@ -15,7 +15,7 @@ Sans événements, chaque endroit qui change l'état d'un ticket devrait penser 
 | [TicketGuard](../../src/Ticket/TicketGuard.php) | `guard` (toutes les transitions) | bloquer, avec une raison ([fiche 3](03-gardes-et-voters.md)) |
 | [TicketAssignment](../../src/Ticket/TicketAssignment.php) | `transition`, pour `take` seulement | faire de la personne qui prend le ticket son agent |
 | [TicketHistory](../../src/Ticket/TicketHistory.php) | `completed` | écrire la ligne d'historique ([fiche 6](06-journal-d-audit.md)) |
-| [TicketNotifier](../../src/Ticket/TicketNotifier.php) | `completed`, **après** `TicketHistory` | mettre l'email en file ([fiche 7](07-notifications.md)) |
+| [TicketNotifier](../../src/Ticket/TicketNotifier.php) | `completed`, **après** `TicketHistory` | mettre les emails en file, un par destinataire ([fiche 7](07-notifications.md)) |
 
 Et [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php) pour `eventsToDispatch`, [tests/Ticket/ListenerOrderTest.php](../../tests/Ticket/ListenerOrderTest.php) pour l'ordre.
 
@@ -48,7 +48,7 @@ Aucun de ces événements n'est une promesse que la transaction ira jusqu'au bou
 
 ### `before` et `after`
 
-Deux écouteurs de même événement et de même priorité passent dans l'ordre de leur enregistrement, un ordre qu'on ne déclare nulle part. `TicketNotifier` **a besoin** que `TicketHistory` ait déjà écrit sa ligne (le message d'email porte l'identifiant de la ligne), alors il le dit :
+Deux écouteurs de même événement et de même priorité passent dans l'ordre de leur enregistrement, un ordre qu'on ne déclare nulle part. `TicketNotifier` **a besoin** que `TicketHistory` ait déjà écrit sa ligne (chaque message d'email porte l'identifiant de la ligne), alors il le dit :
 
 ```php
 #[AsCompletedListener(workflow: 'ticket', after: TicketHistory::class)]

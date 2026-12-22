@@ -2,7 +2,7 @@
 
 ## Ce que c'est
 
-Une transition change plusieurs choses à la fois : l'état du ticket, l'agent quand on prend le ticket, une ligne d'historique, un message d'email en file. Ces quatre écritures doivent réussir **ensemble** ou ne pas exister : c'est une **transaction**.
+Une transition change plusieurs choses à la fois : l'état du ticket, l'agent quand on prend le ticket, une ligne d'historique, un ou deux messages d'email en file (un par destinataire). Ces écritures doivent réussir **ensemble** ou ne pas exister : c'est une **transaction**.
 
 Mais une transaction ne suffit pas quand deux personnes agissent au même instant. Deux agents ouvrent le même ticket « Nouveau », cliquent sur « Prendre » dans la même seconde : chacun lit « Nouveau », chacun écrit « En cours ». Le **verrou** règle cela : le second attend la fin du premier, relit, et découvre que le ticket n'est plus « Nouveau ».
 
@@ -36,7 +36,8 @@ $this->entityManager->wrapInTransaction(function () use (…): void {
 `wrapInTransaction()` ouvre la transaction, exécute la fonction, fait le `flush()` puis le `commit()`. Si la fonction **lève une exception**, tout est annulé (`rollBack()`). Les écouteurs ([fiche 4](04-evenements-et-ecouteurs.md)) s'exécutent dans `workflow->apply()`, donc dans la même transaction : l'historique, l'agent et le message en file sont écrits au `flush()` final, ou pas du tout. Deux tests le prouvent en faisant échouer la fin du parcours par une panne simulée (`FailureSwitch`) :
 
 - `testAFailureAfterTheChangeRollsEverythingBack` : l'état revient à `new`, l'agent est vide, 0 ligne d'historique, 0 message en file ;
-- `testAFailureWhileQueueingRollsEverythingBack` : même résultat quand c'est la mise en file qui échoue.
+- `testAFailureWhileQueueingRollsEverythingBack` : même résultat quand c'est la mise en file qui échoue ;
+- `testAFailureDuringAClosureRemovesBothMessages` : un responsable clôt, ce qui met deux messages en file (le demandeur, l'agent). Que la panne survienne à la mise en file du second ou après le changement, **les deux messages disparaissent** avec l'historique : 0 message en file.
 
 ### Le verrou
 
