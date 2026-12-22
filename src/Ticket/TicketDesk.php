@@ -30,7 +30,7 @@ final readonly class TicketDesk
     public const string NOT_POSSIBLE = 'Cette action n\'est pas possible.';
 
     /** Les transitions dont le commentaire est obligatoire (voir le tableau des droits). */
-    private const array COMMENT_REQUIRED = [TicketWorkflow::ASK, TicketWorkflow::ANSWER, TicketWorkflow::RESOLVE, TicketWorkflow::REOPEN];
+    public const array COMMENT_REQUIRED = [TicketWorkflow::ASK, TicketWorkflow::ANSWER, TicketWorkflow::RESOLVE, TicketWorkflow::REOPEN];
 
     public function __construct(
         private EntityManagerInterface $entityManager,

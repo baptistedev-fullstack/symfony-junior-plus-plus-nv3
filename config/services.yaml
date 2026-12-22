@@ -32,12 +32,15 @@ when@test:
             autoconfigure: true
             public: true
 
-        # Le bureau des tickets n'a pas encore de contrôleur (Task 4) : sans cela, le conteneur le retire et les tests ne le trouvent pas.
-        App\Ticket\TicketDesk:
-            autowire: true
-            public: true
-
         # Une panne à la demande, pour prouver qu'un échec annule tout (tests/Ticket/FailureSwitch.php).
         App\Tests\Ticket\FailureSwitch:
             autoconfigure: true
             public: true
+
+        # Les pages d'erreur des visiteurs, et non celle des développeurs, pendant les tests.
+        App\Tests\Support\VisitorErrorPageListener:
+            autoconfigure: true
+
+        # Compte les requêtes SQL : une page ne doit pas en envoyer une par ligne.
+        App\Tests\Support\QueryCounter:
+            autoconfigure: true

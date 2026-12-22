@@ -23,10 +23,10 @@ class LoginTest extends WebTestCase
     {
         $this->logIn('alice@example.com', 'motdepasse');
 
-        $this->assertResponseRedirects('/');
+        $this->assertResponseRedirects('/tickets');
         $this->client->followRedirect();
         $this->assertResponseIsSuccessful();
-        $this->assertSelectorTextContains('main', 'Alice Martin');
+        $this->assertSelectorTextContains('header', 'Alice Martin');
 
         $this->client->submitForm('Se déconnecter');
         $this->assertResponseRedirects('/connexion');

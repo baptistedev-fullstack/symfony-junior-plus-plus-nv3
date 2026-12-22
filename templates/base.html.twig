@@ -10,23 +10,25 @@
         {% endblock %}
     </head>
     <body>
-        <header>
+        <a class="skip" href="#contenu">Aller au contenu</a>
+        <header class="site-header">
             <nav aria-label="Navigation principale">
-                <a href="{{ path('app_home') }}">Suivi de tickets</a>
+                <a class="brand" href="{{ path('app_ticket_index') }}">Suivi de tickets</a>
                 {% if app.user %}
+                    <a href="{{ path('app_ticket_new') }}">Nouveau ticket</a>
                     <span class="member-name">{{ app.user.displayName }}</span>
                     {{ logout_button('Se déconnecter') }}
                 {% endif %}
             </nav>
         </header>
 
-        <main>
+        <main id="contenu" tabindex="-1">
             {% block flashes %}
                 {% for message in app.flashes('success') %}
                     <p class="flash flash-success" role="status">{{ message }}</p>
                 {% endfor %}
                 {% for message in app.flashes('error') %}
-                    <p class="flash flash-error" role="alert">{{ message }}</p>
+                    <p class="flash flash-error" role="alert"><span class="error-label">Erreur :</span> {{ message }}</p>
                 {% endfor %}
             {% endblock %}
 

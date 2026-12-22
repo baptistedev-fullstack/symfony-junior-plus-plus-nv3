@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Page introuvable - Suivi de tickets{% endblock %}
+
+{% block body %}
+    <h1>Cette page n'existe pas.</h1>
+    <p>La page demandée n'existe pas, ou vous n'avez pas à la voir.</p>
+    <p><a href="{{ path('app_ticket_index') }}">Revenir à la liste des tickets</a></p>
+{% endblock %}

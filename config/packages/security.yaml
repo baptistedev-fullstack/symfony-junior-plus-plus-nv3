@@ -29,8 +29,8 @@ security:
             form_login:
                 login_path: app_login
                 check_path: app_login
-                # Cible provisoire : la Task 4 la remplace par la liste des tickets.
-                default_target_path: app_home
+                # Après la connexion : la liste des tickets.
+                default_target_path: app_ticket_index
                 enable_csrf: true
             # Cinq échecs par adresse email et adresse IP ; l'essai suivant est refusé, même avec le bon mot de passe.
             # Symfony ajoute une limite par adresse IP, toutes adresses email confondues : 5 × 5, soit 25 échecs.

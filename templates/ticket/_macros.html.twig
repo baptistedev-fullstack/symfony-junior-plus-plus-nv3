@@ -1,0 +1,4 @@
+{# Une date de la base (UTC) affichée à l'heure de Paris : « 16/12/2026 à 12:00 ». #}
+{% macro datetime(date) %}
+    <time datetime="{{ date|date('c', 'UTC') }}">{{ date|date('d/m/Y') }} à {{ date|date('H:i') }}</time>
+{% endmacro %}

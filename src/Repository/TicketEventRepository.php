@@ -25,6 +25,9 @@ class TicketEventRepository extends ServiceEntityRepository
     public function findHistory(Ticket $ticket): array
     {
         return $this->createQueryBuilder('e')
+            // Chaque ligne affiche son auteur : on le lit avec elle, sans une requête par ligne.
+            ->addSelect('actor')
+            ->join('e.actor', 'actor')
             ->andWhere('e.ticket = :ticket')
             ->setParameter('ticket', $ticket)
             ->orderBy('e.occurredAt', 'ASC')
