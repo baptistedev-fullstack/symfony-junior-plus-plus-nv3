@@ -10,11 +10,12 @@ use Symfony\Component\Workflow\Transition;
 
 class TicketWorkflowTest extends KernelTestCase
 {
-    /** Le tableau de contraintes.md, transcrit tel quel : nom => [de, vers]. */
+    /** Le tableau des transitions, transcrit tel quel : nom => [de, vers]. */
     private const array TABLE = [
         'take' => ['new', 'open'],
         'ask' => ['open', 'waiting'],
         'answer' => ['waiting', 'open'],
+        'resume' => ['waiting', 'open'],
         'resolve' => ['open', 'resolved'],
         'reopen' => ['resolved', 'open'],
         'close' => ['resolved', 'closed'],
@@ -48,9 +49,17 @@ class TicketWorkflowTest extends KernelTestCase
     public function testConstantsMatchTheTransitionNames(): void
     {
         $this->assertSame(
-            ['take', 'ask', 'answer', 'resolve', 'reopen', 'close', 'cancel'],
-            [TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::ANSWER, TicketWorkflow::RESOLVE, TicketWorkflow::REOPEN, TicketWorkflow::CLOSE, TicketWorkflow::CANCEL],
+            ['take', 'ask', 'answer', 'resume', 'resolve', 'reopen', 'close', 'cancel'],
+            [TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::ANSWER, TicketWorkflow::RESUME, TicketWorkflow::RESOLVE, TicketWorkflow::REOPEN, TicketWorkflow::CLOSE, TicketWorkflow::CANCEL],
         );
+    }
+
+    public function testEveryTransitionHasANameForTheHistory(): void
+    {
+        $names = array_unique(array_map(static fn (Transition $transition) => $transition->getName(), $this->definition()->getTransitions()));
+
+        $this->assertEqualsCanonicalizing($names, array_keys(TicketWorkflow::LABELS));
+        $this->assertCount(\count(TicketWorkflow::LABELS), array_unique(TicketWorkflow::LABELS), 'Deux actions ne portent jamais le même nom.');
     }
 
     public function testPlacesAreTheStatusCases(): void

@@ -331,6 +331,48 @@ class TransitionTest extends TicketWebTestCase
         $this->assertSame([], $this->actionButtons($crawler));
     }
 
+    public function testTheAgentResumesAWaitingTicketWithoutAnAnswer(): void
+    {
+        $this->logIn('chloe@example.com');
+        $id = $this->ticketIdByTitle('L\'imprimante du 2e étage n\'imprime plus');
+        $crawler = $this->client->request('GET', '/tickets/'.$id);
+        $queued = $this->queuedCount();
+
+        // Le commentaire est obligatoire : sans lui, rien n'est écrit.
+        $this->client->submit($crawler->selectButton('Reprendre sans réponse')->form(['transition[comment]' => ' ']));
+        $crawler = $this->client->followRedirect();
+        $this->assertSelectorTextContains('.flash-error', 'Un commentaire est obligatoire pour cette action.');
+        $this->assertSame('waiting', $this->statusOf($id));
+
+        $this->client->submit($crawler->selectButton('Reprendre sans réponse')->form(['transition[comment]' => 'Sans réponse depuis trois jours : je reprends avec le modèle standard.']));
+
+        $this->assertResponseRedirects('/tickets/'.$id, 303);
+        $crawler = $this->client->followRedirect();
+        $this->assertSelectorTextContains('.flash-success', 'En cours');
+        $this->assertSame('open', $this->statusOf($id));
+        $this->assertSelectorTextContains('.ticket-summary', 'Chloé Durand');
+        $this->assertSame(['Poser une question', 'Résoudre'], $this->actionButtons($crawler), 'Le ticket est « En cours » : l\'agent peut le résoudre.');
+        $this->assertStringContainsString('Reprise sans réponse', $crawler->filter('ol.history > li')->last()->text());
+        $this->assertSame($queued + 1, $this->queuedCount(), 'Un seul message : le demandeur.');
+    }
+
+    public function testTheRequesterCannotResumeByHand(): void
+    {
+        // Un POST envoyé à la main avec un jeton valide : le droit est vérifié côté serveur.
+        $this->logIn('bob@example.com');
+        $id = $this->ticketIdByTitle('L\'imprimante du 2e étage n\'imprime plus');
+        $token = $this->transitionToken($id);
+        $events = $this->eventCount($id);
+
+        $this->client->request('POST', '/tickets/'.$id.'/resume', ['transition' => ['comment' => 'Je reprends.', '_token' => $token]]);
+
+        $this->assertResponseRedirects('/tickets/'.$id, 303);
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.flash-error', 'Vous ne pouvez pas traiter votre propre demande.');
+        $this->assertSame('waiting', $this->statusOf($id));
+        $this->assertSame($events, $this->eventCount($id));
+    }
+
     public function testEveryTransitionOfTheWorkflowHasAButton(): void
     {
         $workflow = static::getContainer()->get(TicketWorkflow::class);

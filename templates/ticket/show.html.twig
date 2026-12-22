@@ -55,7 +55,7 @@
                 <li>
                     <p class="history-meta">
                         {{ ui.datetime(event.occurredAt) }} par <strong>{{ event.actor.displayName }}</strong>
-                        : de « {{ event.fromStatus.label }} » à « {{ event.toStatus.label }} »
+                        : {{ event.transitionLabel }} (de « {{ event.fromStatus.label }} » à « {{ event.toStatus.label }} »)
                     </p>
                     {% if event.comment is not null %}
                         <blockquote class="history-comment">{{ event.comment|nl2br }}</blockquote>

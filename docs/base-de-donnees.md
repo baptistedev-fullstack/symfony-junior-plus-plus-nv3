@@ -67,7 +67,7 @@ La table que Messenger attend pour son transport Doctrine : le message sérialis
 
 ## Les données de démonstration
 
-[AppFixtures](../src/DataFixtures/AppFixtures.php) charge **5 membres, 11 tickets et 18 lignes d'historique**, sans hasard : deux chargements donnent les mêmes données. Chaque historique est écrit transition par transition et mène à l'état du ticket.
+[AppFixtures](../src/DataFixtures/AppFixtures.php) charge **5 membres, 11 tickets et 20 lignes d'historique**, sans hasard : deux chargements donnent les mêmes données. Chaque historique est écrit transition par transition et mène à l'état du ticket.
 
 | Compte | Rôle |
 |---|---|

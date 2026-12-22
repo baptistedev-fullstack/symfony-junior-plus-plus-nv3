@@ -29,11 +29,11 @@ Une seule couche donne confiance à tort. Des cas isolés qui passent ne disent 
 
 ## Comment lire ce code
 
-### La matrice : 252 cas
+### La matrice : 288 cas
 
 ```php
 foreach (TicketStatus::cases() as $status) {
-    foreach (['take', 'ask', 'answer', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
+    foreach (['take', 'ask', 'answer', 'resume', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
         foreach (self::PROFILES as $profile) {
             yield \sprintf('%s, %s, %s', $status->value, $transition, $profile) => [$status, $transition, $profile];
         }
@@ -41,11 +41,11 @@ foreach (TicketStatus::cases() as $status) {
 }
 ```
 
-6 états, 7 transitions, 6 profils : **252 cas**. Les profils sont le demandeur, un autre membre, l'agent du ticket, un autre agent, un responsable, et un responsable qui est lui-même le demandeur. Un seul test vérifie chacun de ces cas : `can()` doit répondre exactement ce que la liste dit.
+6 états, 8 transitions, 6 profils : **288 cas**. Les profils sont le demandeur, un autre membre, l'agent du ticket, un autre agent, un responsable, et un responsable qui est lui-même le demandeur. Un seul test vérifie chacun de ces cas : `can()` doit répondre exactement ce que la liste dit.
 
-La liste est écrite **à la main et en dur** : `ALLOWED` contient **16 cas permis** (`take` 3, `ask` 2, `answer` 2, `resolve` 2, `reopen` 2, `close` 3, `cancel` 2). **Tous les autres, 236, doivent être refusés.** Le test ne lit pas le voter pour savoir ce qui est permis : il compare le code à une liste écrite avant lui. Un test qui calculerait le résultat attendu avec la même logique que le code ne pourrait jamais échouer.
+La liste est écrite **à la main et en dur** : `ALLOWED` contient **18 cas permis** (`take` 3, `ask` 2, `answer` 2, `resume` 2, `resolve` 2, `reopen` 2, `close` 3, `cancel` 2). **Tous les autres, 270, doivent être refusés.** Le test ne lit pas le voter pour savoir ce qui est permis : il compare le code à une liste écrite avant lui. Un test qui calculerait le résultat attendu avec la même logique que le code ne pourrait jamais échouer.
 
-Un second test, `testThereAreTwoHundredFiftyTwoCasesAndSixteenAllowed`, garde les chiffres : si on ajoute un état ou un profil sans mettre la liste à jour, il le dit.
+Un second test, `testThereAreTwoHundredEightyEightCasesAndEighteenAllowed`, garde les chiffres : si on ajoute un état ou un profil sans mettre la liste à jour, il le dit.
 
 Deux autres jeux de cas vont plus loin que oui ou non :
 
@@ -136,7 +136,7 @@ Documentation officielle : [les tests Symfony](https://symfony.com/doc/current/t
 ## À retenir
 
 - Une couche de test voit ce que les autres ne voient pas : la matrice les droits, la base l'atomicité, deux processus le verrou, un vrai serveur les sessions.
-- Les cas permis s'écrivent en dur, avant le code : 16 sur 252, 236 refusés.
+- Les cas permis s'écrivent en dur, avant le code : 18 sur 288, 270 refusés.
 - Un test n'est une preuve qu'après l'avoir vu échouer.
 - Les pièges d'un test de course : sans barrière il passe sans course ; la session verrouille ; `curl --parallel` partage ses cookies.
 - La documentation se teste comme le code.

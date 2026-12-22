@@ -5,6 +5,7 @@ namespace App\Tests\DataFixtures;
 use App\DataFixtures\AppFixtures;
 use App\Entity\Member;
 use App\Entity\Ticket;
+use App\Entity\TicketEvent;
 use App\Repository\TicketEventRepository;
 use App\Ticket\TicketStatus;
 use App\Ticket\TicketWorkflow;
@@ -80,6 +81,19 @@ class AppFixturesTest extends KernelTestCase
             $this->assertSame($stored->getStatus(), $ticket->getStatus(), $stored->getTitle());
         }
         $this->assertGreaterThan(0, $replayed);
+    }
+
+    public function testTheDemonstrationDataShowsEveryTransition(): void
+    {
+        $used = array_values(array_unique(array_map(
+            static fn (TicketEvent $event) => $event->getTransition(),
+            $this->entityManager->getRepository(TicketEvent::class)->findAll(),
+        )));
+
+        $this->assertEqualsCanonicalizing(
+            ['take', 'ask', 'answer', 'resume', 'resolve', 'reopen', 'close', 'cancel'],
+            $used,
+        );
     }
 
     public function testAnAgentIsSetOnceTheTicketHasBeenTaken(): void

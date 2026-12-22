@@ -30,6 +30,7 @@ class AppFixtures extends Fixture
         TicketWorkflow::TAKE => [TicketStatus::New, TicketStatus::Open],
         TicketWorkflow::ASK => [TicketStatus::Open, TicketStatus::Waiting],
         TicketWorkflow::ANSWER => [TicketStatus::Waiting, TicketStatus::Open],
+        TicketWorkflow::RESUME => [TicketStatus::Waiting, TicketStatus::Open],
         TicketWorkflow::RESOLVE => [TicketStatus::Open, TicketStatus::Resolved],
         TicketWorkflow::REOPEN => [TicketStatus::Resolved, TicketStatus::Open],
         TicketWorkflow::CLOSE => [TicketStatus::Resolved, TicketStatus::Closed],
@@ -68,6 +69,8 @@ class AppFixtures extends Fixture
         $add('Impossible de me connecter au VPN', 'Depuis ce matin, le VPN refuse mon mot de passe alors que la messagerie accepte le même.', $alice);
         $add('Demande d\'un second écran', 'Je travaille souvent sur deux documents à la fois : un second écran m\'aiderait beaucoup.', $alice, [
             [TicketWorkflow::TAKE, $chloe, null],
+            [TicketWorkflow::ASK, $chloe, 'Quelle taille d\'écran vous faut-il ?'],
+            [TicketWorkflow::RESUME, $chloe, 'Pas de réponse depuis trois jours : je reprends avec le modèle standard de 24 pouces.'],
         ]);
         $add('L\'imprimante du 2e étage n\'imprime plus', 'Le travail part, mais rien ne sort. Le voyant orange clignote.', $bob, [
             [TicketWorkflow::TAKE, $chloe, null],

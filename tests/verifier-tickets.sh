@@ -22,7 +22,8 @@
 #      page du ticket ; ni l'agent ni l'auteur n'en reçoit ;
 #   4. Bob reçoit 404 sur le ticket d'Alice, comme sur un numéro qui n'existe pas ; un jeton faux est refusé ;
 #   5. précision, réponse, résolution et clôture, avec l'email attendu à chaque fois ; puis une clôture par la
-#      responsable : le demandeur et l'agent reçoivent un email chacun, la responsable aucun ;
+#      responsable (le demandeur et l'agent reçoivent un email chacun, la responsable aucun), puis une reprise sans
+#      réponse (le demandeur est prévenu ; « Répondre » et « Reprendre sans réponse » ne vont jamais à la même personne) ;
 #   6. un refus, puis la requête suivante servie par le même processus FrankenPHP (un seul worker) réussit ;
 #   7. worker arrêté pendant un changement d'état, puis relancé : l'email arrive ;
 #   8. Mailpit arrêté pendant un changement d'état : le changement réussit vite, et l'email part au retour.
@@ -531,6 +532,29 @@ attendre_email chloe@example.com "$ticket_cloture" 1 60
 relire_emails alice@example.com "$ticket_cloture" 3 4
 relire_emails chloe@example.com "$ticket_cloture" 1 0
 relire_emails emma@example.com "$ticket_cloture" 0 0
+verifier "messages restants dans la file" 0 "$(file_attente)"
+
+echo "== 5 ter. Une reprise sans réponse : le demandeur est prévenu, Répondre et Reprendre ne vont jamais à la même personne =="
+ouvrir "$alice" "Contrôle de reprise $(basename "$dossier")"
+ticket_reprise="$ticket"
+agir "$dossier/chloe1" "$ticket_reprise" take "" "En cours"
+agir "$dossier/chloe1" "$ticket_reprise" ask "Quel modèle d'écran voulez-vous ?" "En attente"
+attendre_email alice@example.com "$ticket_reprise" 2 60
+get "$alice" "/tickets/$ticket_reprise"
+grep -q "formaction=\"/tickets/$ticket_reprise/answer\"" "$dossier/corps" || echec "bouton « answer » pour le demandeur" "attendu : proposé" "reçu    : absent"
+grep -q "formaction=\"/tickets/$ticket_reprise/resume\"" "$dossier/corps" && echec "bouton « resume » pour le demandeur" "attendu : jamais proposé au demandeur" "reçu    : présent"
+get "$dossier/chloe1" "/tickets/$ticket_reprise"
+grep -q "formaction=\"/tickets/$ticket_reprise/resume\"" "$dossier/corps" || echec "bouton « resume » pour l'agent" "attendu : proposé" "reçu    : absent"
+grep -q "formaction=\"/tickets/$ticket_reprise/answer\"" "$dossier/corps" && echec "bouton « answer » pour l'agent" "attendu : jamais proposé à l'agent" "reçu    : présent"
+echo "OK : « Répondre » au demandeur seul, « Reprendre sans réponse » à l'agent seul"
+agir "$dossier/chloe1" "$ticket_reprise" resume "Sans réponse depuis trois jours : je reprends." "En cours"
+attendre_email alice@example.com "$ticket_reprise" 3 60
+relire_emails alice@example.com "$ticket_reprise" 3 4
+compter_emails chloe@example.com "$ticket_reprise"
+verifier "emails de Chloé pour le ticket $ticket_reprise (l'auteur de la reprise n'en reçoit pas)" 0 "$emails"
+verifier "état du ticket $ticket_reprise après la reprise" open "$(sql "SELECT status FROM ticket WHERE id = $ticket_reprise")"
+verifier "agent du ticket $ticket_reprise après la reprise" chloe@example.com "$(sql "SELECT m.email FROM ticket t JOIN member m ON m.id = t.agent_id WHERE t.id = $ticket_reprise")"
+verifier "ligne d'historique de la reprise" resume "$(sql "SELECT transition FROM ticket_event WHERE ticket_id = $ticket_reprise ORDER BY occurred_at DESC, id DESC LIMIT 1")"
 verifier "messages restants dans la file" 0 "$(file_attente)"
 
 echo "== 6. Un refus, puis la requête suivante dans le même processus =="

@@ -40,7 +40,7 @@ final readonly class TicketNotifier
 
     /**
      * Qui prévenir, dans cet ordre : le demandeur, puis l'agent du ticket.
-     *  - prise, question, résolution : le demandeur ;
+     *  - prise, question, reprise sans réponse, résolution : le demandeur ;
      *  - réponse, réouverture : l'agent ;
      *  - clôture : l'agent, et le demandeur quand c'est un autre que lui qui clôt ;
      *  - annulation : personne.
@@ -53,7 +53,7 @@ final readonly class TicketNotifier
     {
         $ticket = $line->getTicket();
         $candidates = match ($line->getTransition()) {
-            TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESOLVE => [$ticket->getRequester()],
+            TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESUME, TicketWorkflow::RESOLVE => [$ticket->getRequester()],
             TicketWorkflow::ANSWER, TicketWorkflow::REOPEN => [$ticket->getAgent()],
             TicketWorkflow::CLOSE => [$ticket->getRequester(), $ticket->getAgent()],
             default => [],

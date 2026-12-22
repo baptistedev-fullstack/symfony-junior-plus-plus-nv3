@@ -6,6 +6,7 @@
             {{ actor.displayName }} a fait avancer le ticket n° {{ ticket_id }}, « {{ title }} » :
             il passe de « {{ from_status }} » à <strong>« {{ to_status }} »</strong>,
             le {{ occurred_at|date('d/m/Y') }} à {{ occurred_at|date('H:i') }} (heure de Paris).
+            Action : {{ action }}.
         </p>
         {% if comment is not null %}
             <p>Son commentaire :</p>

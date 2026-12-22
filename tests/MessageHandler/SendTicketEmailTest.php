@@ -170,6 +170,36 @@ class SendTicketEmailTest extends DeskTestCase
         }
     }
 
+    public function testAnAnswerAndAResumeWithoutAnAnswerAreTold(): void
+    {
+        // Même départ (« En attente »), même arrivée (« En cours ») : l'email dit laquelle des deux actions a eu lieu.
+        $answered = $this->ticket('alice@example.com', TicketStatus::Waiting, 'chloe@example.com');
+        $this->logIn('alice@example.com');
+        $this->desk->apply($answered, TicketWorkflow::ANSWER, 'Voici la réponse.');
+        $resumed = $this->ticket('alice@example.com', TicketStatus::Waiting, 'chloe@example.com');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($resumed, TicketWorkflow::RESUME, 'Sans nouvelles, je reprends.');
+
+        $this->deliver();
+
+        $this->assertEmailCount(2);
+        [$toAgent, $toRequester] = self::getMailerMessages();
+        $this->assertInstanceOf(Email::class, $toAgent);
+        $this->assertInstanceOf(Email::class, $toRequester);
+        $this->assertSame(['chloe@example.com'], array_map(static fn ($a) => $a->getAddress(), $toAgent->getTo()));
+        $this->assertSame(['alice@example.com'], array_map(static fn ($a) => $a->getAddress(), $toRequester->getTo()));
+        foreach ([(string) $toAgent->getHtmlBody(), (string) $toAgent->getTextBody()] as $body) {
+            $this->assertStringContainsString('Réponse du demandeur', $body);
+            $this->assertStringNotContainsString('Reprise sans réponse', $body);
+        }
+        foreach ([(string) $toRequester->getHtmlBody(), (string) $toRequester->getTextBody()] as $body) {
+            $this->assertStringContainsString('Reprise sans réponse', $body);
+            $this->assertStringContainsString('Sans nouvelles, je reprends.', $body);
+            $this->assertStringNotContainsString('Réponse du demandeur', $body);
+            $this->assertStringNotContainsString('Répondre', $body, 'Aucune invitation à une action que le demandeur ne peut pas faire.');
+        }
+    }
+
     public function testTheEmailDoesNotGoThroughTheQueueAgain(): void
     {
         $ticket = $this->ticket('alice@example.com');

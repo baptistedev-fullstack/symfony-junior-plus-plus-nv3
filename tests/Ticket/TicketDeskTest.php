@@ -90,6 +90,10 @@ class TicketDeskTest extends DeskTestCase
         yield 'le droit passe avant le commentaire' => ['bob@example.com', TicketStatus::Open, 'chloe@example.com', 'ask', null, 'Seul l\'agent qui suit ce ticket peut faire cette action.'];
         yield 'le droit passe avant la longueur' => ['bob@example.com', TicketStatus::Open, 'chloe@example.com', 'resolve', str_repeat('a', 2001), 'Seul l\'agent qui suit ce ticket peut faire cette action.'];
         yield 'son propre ticket' => ['alice@example.com', TicketStatus::New, null, 'take', null, 'Vous ne pouvez pas traiter votre propre demande.'];
+        yield 'reprise sans commentaire' => ['chloe@example.com', TicketStatus::Waiting, 'chloe@example.com', 'resume', null, 'Un commentaire est obligatoire pour cette action.'];
+        yield 'reprise par le demandeur' => ['alice@example.com', TicketStatus::Waiting, 'chloe@example.com', 'resume', 'Je reprends.', 'Vous ne pouvez pas traiter votre propre demande.'];
+        yield 'reprise par un autre agent' => ['david@example.com', TicketStatus::Waiting, 'chloe@example.com', 'resume', 'Je reprends.', 'Seul l\'agent qui suit ce ticket peut faire cette action.'];
+        yield 'reprise d\'un ticket qui n\'attend plus' => ['chloe@example.com', TicketStatus::Open, 'chloe@example.com', 'resume', 'Je reprends.', \sprintf($stale, 'En cours')];
         yield 'commentaire manquant' => ['chloe@example.com', TicketStatus::Open, 'chloe@example.com', 'ask', null, 'Un commentaire est obligatoire pour cette action.'];
     }
 
@@ -126,6 +130,23 @@ class TicketDeskTest extends DeskTestCase
 
         $this->assertSame(0, $this->eventCount($id));
         $this->assertSame(0, $this->queuedCount());
+    }
+
+    public function testResumingKeepsTheAgentAndWritesItsOwnHistoryLine(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Waiting, 'chloe@example.com');
+        $id = $this->ticketId($ticket);
+        $this->logIn('emma@example.com');
+
+        $this->desk->apply($ticket, TicketWorkflow::RESUME, '  Plus de réponse depuis une semaine.  ');
+
+        $this->assertSame('open', $this->statusOf($id));
+        $this->assertSame('chloe@example.com', $this->agentEmail($id), 'Le responsable qui reprend ne devient pas l\'agent.');
+        $this->assertSame(
+            [['transition' => 'resume', 'from_status' => 'waiting', 'to_status' => 'open', 'comment' => 'Plus de réponse depuis une semaine.']],
+            $this->connection()->fetchAllAssociative('SELECT transition, from_status, to_status, comment FROM ticket_event WHERE ticket_id = ?', [$id]),
+        );
+        $this->assertSame(1, $this->queuedCount());
     }
 
     public function testAFailureAfterTheChangeRollsEverythingBack(): void

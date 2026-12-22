@@ -23,6 +23,7 @@ place5(("cancelled"))
 place0-->|"take"|place1
 place1-->|"ask"|place2
 place2-->|"answer"|place1
+place2-->|"resume"|place1
 place1-->|"resolve"|place3
 place3-->|"reopen"|place1
 place3-->|"close"|place4
@@ -44,6 +45,7 @@ GitHub dessine ce bloc. Pour le lire :
 | `take` | `new` | `open` | aucun |
 | `ask` | `open` | `waiting` | obligatoire |
 | `answer` | `waiting` | `open` | obligatoire |
+| `resume` | `waiting` | `open` | obligatoire |
 | `resolve` | `open` | `resolved` | obligatoire |
 | `reopen` | `resolved` | `open` | obligatoire |
 | `close` | `resolved` | `closed` | facultatif |
@@ -51,7 +53,7 @@ GitHub dessine ce bloc. Pour le lire :
 
 [DocsConsistencyTest](../tests/Docs/DocsConsistencyTest.php) compare ce tableau à la définition du workflow (états de départ et d'arrivée de chaque transition) et à `TicketDesk::COMMENT_REQUIRED` (quelles transitions exigent un commentaire). « Aucun » veut dire que la page n'affiche pas de zone de texte pour cette action (c'est `TicketController::actions()` qui le décide). Pour les deux transitions « facultatif », la zone s'affiche et on peut la laisser vide ; la limite de longueur et la zone sans attribut `required` sont expliquées dans [la fiche 5](formations/05-transaction-et-verrou.md).
 
-Il y a **6 états** et **7 transitions**. Combinés avec six profils de personnes, cela donne les 252 cas de [la fiche 8](formations/08-tester-un-processus.md).
+Il y a **6 états** et **8 transitions**. Combinés avec six profils de personnes, cela donne les 288 cas de [la fiche 8](formations/08-tester-un-processus.md).
 
 ## Ce que le test attrape
 

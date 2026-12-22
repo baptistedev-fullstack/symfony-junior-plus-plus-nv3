@@ -58,6 +58,7 @@ final readonly class SendTicketEmail
                 'actor' => $line->getActor(),
                 'ticket_id' => $ticket->getId(),
                 'title' => $title,
+                'action' => $line->getTransitionLabel(),
                 'from_status' => $line->getFromStatus()->label(),
                 'to_status' => $line->getToStatus()->label(),
                 'comment' => $line->getComment(),

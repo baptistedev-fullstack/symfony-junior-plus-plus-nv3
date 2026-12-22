@@ -69,6 +69,8 @@ class TicketNotifierTest extends DeskTestCase
         yield 'resolve : le demandeur' => ['resolve', TicketStatus::Open, 'chloe@example.com', 'chloe@example.com', 'Pilote réinstallé.', ['alice@example.com']];
         yield 'resolve par un responsable : le demandeur' => ['resolve', TicketStatus::Open, 'chloe@example.com', 'emma@example.com', 'Pilote réinstallé.', ['alice@example.com']];
         yield 'answer : l\'agent' => ['answer', TicketStatus::Waiting, 'chloe@example.com', 'alice@example.com', 'Un portable de 2022.', ['chloe@example.com']];
+        yield 'resume : le demandeur' => ['resume', TicketStatus::Waiting, 'chloe@example.com', 'chloe@example.com', 'Sans nouvelles, je reprends.', ['alice@example.com']];
+        yield 'resume par un responsable : le demandeur' => ['resume', TicketStatus::Waiting, 'chloe@example.com', 'emma@example.com', 'Sans nouvelles, je reprends.', ['alice@example.com']];
         yield 'reopen : l\'agent' => ['reopen', TicketStatus::Resolved, 'chloe@example.com', 'alice@example.com', 'Le problème est revenu.', ['chloe@example.com']];
         yield 'close par le demandeur : l\'agent seul' => ['close', TicketStatus::Resolved, 'chloe@example.com', 'alice@example.com', null, ['chloe@example.com']];
         yield 'close par un responsable : le demandeur et l\'agent' => ['close', TicketStatus::Resolved, 'chloe@example.com', 'emma@example.com', null, ['alice@example.com', 'chloe@example.com']];
