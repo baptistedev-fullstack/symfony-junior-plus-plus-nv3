@@ -52,6 +52,9 @@ jobs:
           tools: composer
           # pcov mesure la couverture des tests, plus vite que Xdebug.
           coverage: pcov
+          # Le php.ini de production de setup-php met zend.assertions à -1 : les « assert() » du code ne s'exécutent plus, et
+          # leurs lignes comptent comme non couvertes. Les tests tournent comme en développement, assertions actives.
+          ini-values: zend.assertions=1
 
       - name: Vérifier les extensions chargées
         run: |
