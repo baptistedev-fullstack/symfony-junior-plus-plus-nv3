@@ -15,8 +15,10 @@ final class FailureSwitch
 {
     public const string AFTER_THE_CHANGE = 'après le changement';
     public const string WHILE_QUEUEING = 'à la mise en file';
+    public const string WHILE_QUEUEING_THE_SECOND = 'à la mise en file du second message';
 
     private ?string $armed = null;
+    private int $queued = 0;
 
     public function arm(string $when): void
     {
@@ -34,6 +36,9 @@ final class FailureSwitch
     public function whileQueueing(SendMessageToTransportsEvent $event): void
     {
         $this->failIf(self::WHILE_QUEUEING);
+        if (2 === ++$this->queued) {
+            $this->failIf(self::WHILE_QUEUEING_THE_SECOND);
+        }
     }
 
     private function failIf(string $when): void

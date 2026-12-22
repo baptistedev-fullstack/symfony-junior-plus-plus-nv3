@@ -21,7 +21,7 @@ Le YAML n'est pas pour autant faux : il est très documenté, et il garde la con
 
 ## Où le voir dans ce projet
 
-- [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php) : `#[AsWorkflow]`, sept `#[Transition]`.
+- [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php) : `#[AsWorkflow]`, huit `#[Transition]`.
 - [src/Ticket/TicketStatus.php](../../src/Ticket/TicketStatus.php) : les `#[Place]`.
 - [config/services.yaml](../../config/services.yaml) : le bloc `when@test`, qui rend la classe publique pour les tests, et le commentaire sur `#[Required]`.
 - [src/Ticket/TicketDesk.php](../../src/Ticket/TicketDesk.php) : la classe `TicketWorkflow` injectée comme n'importe quel service.
@@ -111,6 +111,7 @@ workflow:
             - { name: take, from: new, to: open }
             - { name: ask, from: open, to: waiting }
             - { name: answer, from: waiting, to: open }
+            - { name: resume, from: waiting, to: open }
             - { name: resolve, from: open, to: resolved }
             - { name: reopen, from: resolved, to: open }
             - { name: close, from: resolved, to: closed }
@@ -119,7 +120,7 @@ workflow:
 
 Trois changements dans le reste du code :
 
-1. **`TicketWorkflow` ne porte plus aucun attribut** `#[AsWorkflow]` ni `#[Transition]` : il garde `use WorkflowTrait` et ses sept constantes de noms (le reste du code s'en sert).
+1. **`TicketWorkflow` ne porte plus aucun attribut** `#[AsWorkflow]` ni `#[Transition]` : il garde `use WorkflowTrait`, ses huit constantes de noms et le tableau `LABELS` (le reste du code s'en sert).
 2. **Rien n'injecte plus le workflow** dans la classe : on le lui donne dans `config/services.yaml`.
 
    ```yaml
@@ -169,12 +170,12 @@ echo json_encode([
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 ```
 
-Résultat mesuré : `diff` ne trouve **aucune différence** entre les deux sorties (121 lignes) : même classe (`StateMachine`), mêmes six états, même état initial, mêmes descriptions, mêmes sept transitions avec les mêmes départs et arrivées, même magasin d'état (`MethodMarkingStore`, propriété `status`, un seul état), même workflow trouvé pour un `Ticket`, mêmes événements diffusés (tous, sauf `announce`).
+Résultat mesuré, refait avec la transition `resume` : `diff` ne trouve **aucune différence** entre les deux sorties (129 lignes) : même classe (`StateMachine`), mêmes six états, même état initial, mêmes descriptions, mêmes huit transitions avec les mêmes départs et arrivées, même magasin d'état (`MethodMarkingStore`, propriété `status`, un seul état), même workflow trouvé pour un `Ticket`, mêmes événements diffusés (tous, sauf `announce`).
 
 Deux contrôles plus loin :
 
 - **Le contrôle peut échouer.** Dans la copie, changer `description: Clos` en `description: Fermé` fait apparaître la différence (`"description": "Clos"` contre `"description": "Fermé"`). Un piège rencontré en le faisant : Symfony recompile le conteneur quand un fichier de configuration est **plus récent** que le cache. Remettre l'ancien fichier à la main (un `mv` conserve la date ancienne) ne recompile rien, et le script lit l'ancien conteneur. `touch` sur le fichier, ou `cache:clear`, règle cela.
-- **Toute la suite de tests passe dans la copie** : 513 tests (tous ceux du niveau à ce moment-là), sans dépréciation. Les tests du workflow, des gardes, de l'historique, du verrou, des pages et des emails ne voient pas la différence entre les deux façons de déclarer.
+- **Toute la suite de tests passe dans la copie** : 604 tests (toute la suite au moment de l'essai), sans dépréciation. Les tests du workflow, des gardes, de l'historique, du verrou, des pages et des emails ne voient pas la différence entre les deux façons de déclarer.
 
 Ce que la comparaison ne couvre pas : le journal d'audit du composant (`auditTrail`, désactivé ici) et ce qui ne se lit pas dans la définition.
 

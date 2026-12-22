@@ -51,6 +51,7 @@ class ListenerOrderTest extends DeskTestCase
         $messages = $this->queuedMessages();
         $this->assertInstanceOf(TicketChanged::class, $messages[0]);
         $this->assertSame($eventId, $messages[0]->eventId->toRfc4122());
+        $this->assertSame($this->member('alice@example.com')->getId(), $messages[0]->recipientId);
     }
 
     /**

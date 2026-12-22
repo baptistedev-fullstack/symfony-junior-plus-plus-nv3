@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Repository\TicketEventRepository;
 use App\Ticket\TicketStatus;
+use App\Ticket\TicketWorkflow;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -63,6 +64,14 @@ class TicketEvent
     public function getTransition(): string
     {
         return $this->transition;
+    }
+
+    /**
+     * Le nom de l'action, en français : « Réponse du demandeur » et « Reprise sans réponse » ont le même départ et la même arrivée.
+     */
+    public function getTransitionLabel(): string
+    {
+        return TicketWorkflow::LABELS[$this->transition];
     }
 
     public function getFromStatus(): TicketStatus

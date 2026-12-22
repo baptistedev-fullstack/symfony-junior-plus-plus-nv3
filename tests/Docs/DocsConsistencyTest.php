@@ -241,7 +241,7 @@ final class DocsConsistencyTest extends KernelTestCase
     }
 
     /**
-     * Les 252 cas de la matrice (6 états x 7 transitions x 6 profils), dont 16 permis : la fiche 8 les cite.
+     * Les 288 cas de la matrice (6 états x 8 transitions x 6 profils), dont 18 permis : la fiche 8 les cite.
      */
     public function testTheMatrixFiguresAreTheOnesOfTheTest(): void
     {
@@ -254,7 +254,7 @@ final class DocsConsistencyTest extends KernelTestCase
         self::bootKernel();
         $definition = self::getContainer()->get(TicketWorkflow::class)->getDefinition();
         $cases = \count($definition->getPlaces()) * \count($definition->getTransitions()) * \count($profiles);
-        self::assertSame(252, $cases);
+        self::assertSame(288, $cases);
 
         $fiche = $this->read('docs/formations/08-tester-un-processus.md');
         self::assertStringContainsString(sprintf('%d cas', $cases), $fiche);

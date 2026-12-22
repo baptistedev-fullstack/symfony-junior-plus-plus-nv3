@@ -29,7 +29,7 @@ Un ticket d'assistance est une discussion : « pourquoi est-il revenu à En cour
 | `id` | un UUID version 7, créé **dans le constructeur** |
 | `ticket_id` | le ticket concerné |
 | `actor_id` | le membre qui a agi |
-| `transition` | le nom : `take`, `ask`… |
+| `transition` | le nom : `take`, `ask`, `resume`… |
 | `from_status`, `to_status` | l'état avant et l'état après |
 | `comment` | le commentaire, ou `NULL` |
 | `occurred_at` | l'heure, en UTC, sans fuseau |
@@ -38,7 +38,7 @@ Tous les attributs de `TicketEvent` sont `readonly` et la classe n'a **aucun mod
 
 Trois détails de la classe :
 
-- **L'identifiant existe avant l'enregistrement.** Un UUID se génère sans la base ; un numéro automatique n'existerait qu'après le `flush()`. Or le message d'email porte l'identifiant de la ligne ([fiche 7](07-notifications.md)), et il est mis en file **avant** ce `flush()`.
+- **L'identifiant existe avant l'enregistrement.** Un UUID se génère sans la base ; un numéro automatique n'existerait qu'après le `flush()`. Or chaque message d'email porte l'identifiant de la ligne ([fiche 7](07-notifications.md)), et il est mis en file **avant** ce `flush()`.
 - **UUID v7.** Il croît avec le temps : deux lignes de la même seconde se départagent par leur identifiant (`findHistory()` trie par `occurredAt`, puis par `id`).
 - **L'heure est convertie en UTC.** Doctrine range un `datetime_immutable` sans fuseau : on convertit une fois, et la page l'affiche à l'heure de Paris (`testDatesInSummerAreShownAtParisTimeUtcPlusTwo`).
 
@@ -77,8 +77,10 @@ Pourquoi pas une simple propriété `$lastLine` ? Les services d'une application
 
 ```twig
 {{ ui.datetime(event.occurredAt) }} par <strong>{{ event.actor.displayName }}</strong>
-: de « {{ event.fromStatus.label }} » à « {{ event.toStatus.label }} »
+: {{ event.transitionLabel }} (de « {{ event.fromStatus.label }} » à « {{ event.toStatus.label }} »)
 ```
+
+Le nom de l'action vient de `TicketWorkflow::LABELS`, par `TicketEvent::getTransitionLabel()`. Il est nécessaire : `answer` et `resume` partent du même état (« En attente ») et arrivent au même (« En cours »), et seule l'action dit si le demandeur a répondu ou si l'agent a repris sans réponse (`testTheHistoryTellsAnAnswerFromAResumeWithoutAnAnswer`).
 
 Le commentaire est affiché avec `|nl2br` : Twig **échappe d'abord**, puis convertit les retours à la ligne. Un commentaire `<script>alert('x')</script>` s'affiche tel quel, comme du texte (`testHistoryIsEscapedKeepsLineBreaksAndShowsAZero`). Ce même test vérifie que le commentaire `0` s'affiche (c'est un vrai commentaire, pas une absence) et qu'une ligne sans commentaire n'affiche pas de bloc vide.
 
@@ -89,7 +91,7 @@ L'historique est **protégé par l'application**, pas par la base. La table `tic
 ## À essayer
 
 1. Prenez un ticket « Nouveau » comme `chloe@example.com` : une ligne apparaît dans « Historique », avec l'heure de Paris.
-2. Comptez les lignes : `docker compose exec database psql -U app -d app -c "SELECT count(*) FROM ticket_event"` (18 après le chargement des fixtures).
+2. Comptez les lignes : `docker compose exec database psql -U app -d app -c "SELECT count(*) FROM ticket_event"` (20 après le chargement des fixtures).
 3. Lancez `php bin/phpunit --filter 'TicketDeskTest::testAFailureAfterTheChangeRollsEverythingBack'` : aucun reste.
 4. Cherchez qui crée des lignes : `grep -rn "new TicketEvent" src` ne trouve que `TicketHistory` (le vrai parcours) et `AppFixtures` (les données de démonstration).
 

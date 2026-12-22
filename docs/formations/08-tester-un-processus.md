@@ -17,7 +17,7 @@ Chaque couche a un angle mort :
 | **Le parcours réel** (`tests/verifier-tickets.sh`) | l'image de production, de vraies sessions, dix prises simultanées, de vraies pannes | la précision d'un cas isolé |
 | **La documentation** (`tests/Docs/`) | que ce qui est écrit correspond à ce qui existe | tout le reste |
 
-Une seule couche donne confiance à tort. Des cas isolés qui passent ne disent rien d'une course ; une course qui passe ne dit rien des 252 combinaisons de droits.
+Une seule couche donne confiance à tort. Des cas isolés qui passent ne disent rien d'une course ; une course qui passe ne dit rien des 288 combinaisons de droits.
 
 ## Où le voir dans ce projet
 
@@ -29,11 +29,11 @@ Une seule couche donne confiance à tort. Des cas isolés qui passent ne disent 
 
 ## Comment lire ce code
 
-### La matrice : 252 cas
+### La matrice : 288 cas
 
 ```php
 foreach (TicketStatus::cases() as $status) {
-    foreach (['take', 'ask', 'answer', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
+    foreach (['take', 'ask', 'answer', 'resume', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
         foreach (self::PROFILES as $profile) {
             yield \sprintf('%s, %s, %s', $status->value, $transition, $profile) => [$status, $transition, $profile];
         }
@@ -41,11 +41,11 @@ foreach (TicketStatus::cases() as $status) {
 }
 ```
 
-6 états, 7 transitions, 6 profils : **252 cas**. Les profils sont le demandeur, un autre membre, l'agent du ticket, un autre agent, un responsable, et un responsable qui est lui-même le demandeur. Un seul test vérifie chacun de ces cas : `can()` doit répondre exactement ce que la liste dit.
+6 états, 8 transitions, 6 profils : **288 cas**. Les profils sont le demandeur, un autre membre, l'agent du ticket, un autre agent, un responsable, et un responsable qui est lui-même le demandeur. Un seul test vérifie chacun de ces cas : `can()` doit répondre exactement ce que la liste dit.
 
-La liste est écrite **à la main et en dur** : `ALLOWED` contient **16 cas permis** (`take` 3, `ask` 2, `answer` 2, `resolve` 2, `reopen` 2, `close` 3, `cancel` 2). **Tous les autres, 236, doivent être refusés.** Le test ne lit pas le voter pour savoir ce qui est permis : il compare le code à une liste écrite avant lui. Un test qui calculerait le résultat attendu avec la même logique que le code ne pourrait jamais échouer.
+La liste est écrite **à la main et en dur** : `ALLOWED` contient **18 cas permis** (`take` 3, `ask` 2, `answer` 2, `resume` 2, `resolve` 2, `reopen` 2, `close` 3, `cancel` 2). **Tous les autres, 270, doivent être refusés.** Le test ne lit pas le voter pour savoir ce qui est permis : il compare le code à une liste écrite avant lui. Un test qui calculerait le résultat attendu avec la même logique que le code ne pourrait jamais échouer.
 
-Un second test, `testThereAreTwoHundredFiftyTwoCasesAndSixteenAllowed`, garde les chiffres : si on ajoute un état ou un profil sans mettre la liste à jour, il le dit.
+Un second test, `testThereAreTwoHundredEightyEightCasesAndEighteenAllowed`, garde les chiffres : si on ajoute un état ou un profil sans mettre la liste à jour, il le dit.
 
 Deux autres jeux de cas vont plus loin que oui ou non :
 
@@ -70,7 +70,7 @@ La leçon des trois premières : **un test qui réussit n'est pas une preuve tan
 
 ### Le parcours réel
 
-`tests/verifier-tickets.sh` construit l'image, lance une pile Docker à elle (le projet Compose `junior-plus-plus-nv3-verif`, jamais celui du développement), et joue en mode production : connexions, dix prises simultanées par dix sessions (une seule gagne : une ligne d'historique, un agent, neuf refus), emails comptés dans Mailpit, un refus puis la requête suivante servie par le même processus FrankenPHP, le worker arrêté pendant un changement d'état, Mailpit arrêté. Il nettoie tout à la fin, même sur un signal, et vérifie qu'il ne reste rien (le dernier commit de correction corrige deux défauts de ce nettoyage : le message se perdait lors d'un signal, et une panne de Docker passait pour « rien ne reste »).
+`tests/verifier-tickets.sh` construit l'image, lance une pile Docker à elle (le projet Compose `junior-plus-plus-nv3-verif`, jamais celui du développement), et joue en mode production : connexions, dix prises simultanées par dix sessions (une seule gagne : une ligne d'historique, un agent, neuf refus), emails comptés dans Mailpit, une clôture par la responsable (deux emails exactement : un pour le demandeur, un pour l'agent, aucun pour la responsable), une reprise sans réponse (le demandeur est prévenu, l'agent ne reçoit rien, et les boutons « Répondre » et « Reprendre sans réponse » ne sont jamais proposés à la même personne), un refus puis la requête suivante servie par le même processus FrankenPHP, le worker arrêté pendant un changement d'état, Mailpit arrêté. Il nettoie tout à la fin, même sur un signal, et vérifie qu'il ne reste rien (le dernier commit de correction corrige deux défauts de ce nettoyage : le message se perdait lors d'un signal, et une panne de Docker passait pour « rien ne reste »).
 
 Il dure environ deux minutes et demie et construit l'image : il tourne dans la CI ([ci-cd.md](../ci-cd.md)), et à la demande avec `bash tests/verifier-tickets.sh`.
 
@@ -78,12 +78,12 @@ Il dure environ deux minutes et demie et construit l'image : il tourne dans la C
 
 Une documentation qu'on ne teste pas finit par mentir. Deux fichiers de tests la gardent :
 
-- [DocsConsistencyTest](../../tests/Docs/DocsConsistencyTest.php) : les fichiers prévus existent ; les liens relatifs mènent quelque part ; les ancres existent ; aucun chemin local ni adresse réelle ; les versions de [versions.md](../versions.md) sont celles de `composer.lock`, du Dockerfile, de `compose.yaml` et de la CI ; le tableau des routes du README est celui du routeur ; les comptes de démonstration sont ceux des fixtures ; les commandes du README citent des services qui existent dans `compose.yaml` et dans le bon ordre ; les chiffres de ces fiches (nouvelles tentatives, limite d'envoi, `max_attempts`, 252, 16, 236) sont ceux de la configuration et des tests ; et le **tableau des transitions** de [diagramme.md](../diagramme.md) est celui de la définition réelle (mêmes noms, mêmes états, même ordre, commentaire obligatoire exactement pour les transitions de `TicketDesk::COMMENT_REQUIRED`).
+- [DocsConsistencyTest](../../tests/Docs/DocsConsistencyTest.php) : les fichiers prévus existent ; les liens relatifs mènent quelque part ; les ancres existent ; aucun chemin local ni adresse réelle ; les versions de [versions.md](../versions.md) sont celles de `composer.lock`, du Dockerfile, de `compose.yaml` et de la CI ; le tableau des routes du README est celui du routeur ; les comptes de démonstration sont ceux des fixtures ; les commandes du README citent des services qui existent dans `compose.yaml` et dans le bon ordre ; les chiffres de ces fiches (nouvelles tentatives, limite d'envoi, `max_attempts`, 288, 18, 270) sont ceux de la configuration et des tests ; et le **tableau des transitions** de [diagramme.md](../diagramme.md) est celui de la définition réelle (mêmes noms, mêmes états, même ordre, commentaire obligatoire exactement pour les transitions de `TicketDesk::COMMENT_REQUIRED`).
 - [DiagramTest](../../tests/Docs/DiagramTest.php) : le diagramme de `docs/diagramme.md` est exactement la sortie de `php bin/console workflow:dump ticket --dump-format=mermaid`.
 
 ### Voir les tests de la doc échouer
 
-Un test de documentation est une preuve seulement s'il peut échouer. Essai fait pour ce guide : ajouter à `TicketWorkflow` une huitième transition, **sans toucher à la documentation**.
+Un test de documentation est une preuve seulement s'il peut échouer. Essai fait pour ce guide : ajouter à `TicketWorkflow` une neuvième transition, **sans toucher à la documentation** (essai refait avec les huit transitions actuelles, dans une copie jetable du projet).
 
 ```php
 #[Transition(TicketStatus::Waiting, TicketStatus::Cancelled)]
@@ -96,9 +96,9 @@ public const string ABANDON = 'abandon';
 |---|---|
 | `DiagramTest::testDiagramMatchesTheCode` | la sortie de `workflow:dump` a une ligne en plus (la flèche `abandon`, de `place2` vers `place5`) que le diagramme de `docs/diagramme.md` n'a pas |
 | `DocsConsistencyTest::testTransitionTableMatchesTheWorkflow` | « Le tableau de docs/diagramme.md doit lister les transitions du workflow, dans l'ordre, avec leurs états » : la définition a `abandon` (de `waiting` vers `cancelled`), le tableau non |
-| `DocsConsistencyTest::testTheMatrixFiguresAreTheOnesOfTheTest` | « Failed asserting that 288 is identical to 252 » : avec huit transitions, la matrice devrait compter 6 x 8 x 6 = 288 cas, et la fiche dit 252 |
+| `DocsConsistencyTest::testTheMatrixFiguresAreTheOnesOfTheTest` | « Failed asserting that 324 is identical to 288 » : avec neuf transitions, la matrice devrait compter 6 x 9 x 6 = 324 cas, et la fiche dit 288 |
 
-Une fois la constante retirée, les quatorze tests repassent. Ce qui ne bouge pas : `TransitionMatrixTest`, qui écrit ses sept transitions en dur, reste vert. C'est son rôle (ne dépendre que de ce que le niveau promet), et c'est la raison pour laquelle le test de la documentation compte le nombre de cas à sa place.
+Une fois la constante retirée, les quatorze tests repassent. Ce qui ne bouge pas : `TransitionMatrixTest`, qui écrit ses huit transitions en dur, reste vert. C'est son rôle (ne dépendre que de ce que le niveau promet), et c'est la raison pour laquelle le test de la documentation compte le nombre de cas à sa place.
 
 Autres écarts essayés, chacun avec **un seul** test qui échoue :
 
@@ -115,7 +115,7 @@ Autres écarts essayés, chacun avec **un seul** test qui échoue :
 
 ## À essayer
 
-1. Lancez la matrice : `php bin/phpunit --filter TransitionMatrixTest` (268 tests : les 252 cas, le contrôle des chiffres, les 13 raisons de refus, l'état bloquant et une application réelle).
+1. Lancez la matrice : `php bin/phpunit --filter TransitionMatrixTest` (308 tests : les 288 cas, le contrôle des chiffres, les 17 raisons de refus, l'état bloquant et une application réelle).
 2. Dans `TicketVoter`, changez une ligne du `match` (par exemple donnez `take` à `$isRequester`) : la matrice échoue sur les cas précis qui changent (mesuré : les trois cas `take` permis, plus le test qui applique réellement la transition).
 3. Lancez `php bin/phpunit --filter Docs` ; puis ajoutez une transition à `TicketWorkflow` (voir plus haut) et relancez.
 4. Lancez le parcours réel : `bash tests/verifier-tickets.sh` (Docker doit tourner, la machine doit pouvoir construire l'image).
@@ -136,7 +136,7 @@ Documentation officielle : [les tests Symfony](https://symfony.com/doc/current/t
 ## À retenir
 
 - Une couche de test voit ce que les autres ne voient pas : la matrice les droits, la base l'atomicité, deux processus le verrou, un vrai serveur les sessions.
-- Les cas permis s'écrivent en dur, avant le code : 16 sur 252, 236 refusés.
+- Les cas permis s'écrivent en dur, avant le code : 18 sur 288, 270 refusés.
 - Un test n'est une preuve qu'après l'avoir vu échouer.
 - Les pièges d'un test de course : sans barrière il passe sans course ; la session verrouille ; `curl --parallel` partage ses cookies.
 - La documentation se teste comme le code.

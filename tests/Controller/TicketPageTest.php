@@ -168,7 +168,9 @@ class TicketPageTest extends TicketWebTestCase
         yield 'autre agent, en cours' => ['david@example.com', 'Demande d\'un second écran', []];
         yield 'demandeur, en cours' => ['alice@example.com', 'Demande d\'un second écran', []];
         yield 'demandeur, en attente' => ['bob@example.com', 'L\'imprimante du 2e étage n\'imprime plus', ['Répondre']];
-        yield 'agent, en attente' => ['chloe@example.com', 'L\'imprimante du 2e étage n\'imprime plus', []];
+        yield 'agent du ticket, en attente' => ['chloe@example.com', 'L\'imprimante du 2e étage n\'imprime plus', ['Reprendre sans réponse']];
+        yield 'responsable, en attente' => ['emma@example.com', 'L\'imprimante du 2e étage n\'imprime plus', ['Reprendre sans réponse']];
+        yield 'autre agent, en attente' => ['david@example.com', 'L\'imprimante du 2e étage n\'imprime plus', []];
         yield 'demandeur, résolu' => ['bob@example.com', 'Accès au dossier partagé Comptabilité', ['Rouvrir le ticket', 'Clore le ticket']];
         yield 'responsable, résolu' => ['emma@example.com', 'Accès au dossier partagé Comptabilité', ['Clore le ticket']];
         yield 'agent, résolu' => ['david@example.com', 'Accès au dossier partagé Comptabilité', []];
@@ -194,6 +196,60 @@ class TicketPageTest extends TicketWebTestCase
             $this->assertSelectorNotExists('form.transition');
             $this->assertSelectorTextContains('main', 'Aucune action possible');
         }
+    }
+
+    /**
+     * « Répondre » est celui du demandeur, « Reprendre sans réponse » celui de l'agent : jamais les deux à la même personne,
+     * même quand le demandeur est un responsable ou un agent.
+     *
+     * @return iterable<string, array{string, string, ?string, list<string>}>
+     */
+    public static function waitingTickets(): iterable
+    {
+        yield 'le demandeur' => ['bob@example.com', 'bob@example.com', 'chloe@example.com', ['Répondre']];
+        yield 'l\'agent du ticket' => ['chloe@example.com', 'bob@example.com', 'chloe@example.com', ['Reprendre sans réponse']];
+        yield 'un responsable' => ['emma@example.com', 'bob@example.com', 'chloe@example.com', ['Reprendre sans réponse']];
+        yield 'un responsable qui est le demandeur' => ['emma@example.com', 'emma@example.com', 'chloe@example.com', ['Répondre']];
+        yield 'un agent qui est le demandeur' => ['chloe@example.com', 'chloe@example.com', 'david@example.com', ['Répondre']];
+        yield 'un responsable qui est l\'agent du ticket' => ['emma@example.com', 'bob@example.com', 'emma@example.com', ['Reprendre sans réponse']];
+        yield 'un autre agent' => ['david@example.com', 'bob@example.com', 'chloe@example.com', []];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('waitingTickets')]
+    public function testAnsweringAndResumingAreNeverOfferedToTheSamePerson(string $viewer, string $requester, string $agent, array $expected): void
+    {
+        $id = $this->createTicket($requester, TicketStatus::Waiting, $agent);
+        $this->logIn($viewer);
+
+        $crawler = $this->client->request('GET', '/tickets/'.$id);
+
+        $buttons = $this->actionButtons($crawler);
+        $this->assertSame($expected, $buttons);
+        $this->assertLessThan(2, \count(array_intersect($buttons, ['Répondre', 'Reprendre sans réponse'])));
+        if (['Reprendre sans réponse'] === $expected) {
+            $this->assertSelectorTextContains('.help', 'Commentaire obligatoire pour : Reprendre sans réponse.');
+        }
+    }
+
+    public function testTheHistoryTellsAnAnswerFromAResumeWithoutAnAnswer(): void
+    {
+        // Même départ, même arrivée : seule l'action les distingue.
+        $id = $this->createTicket('alice@example.com', TicketStatus::Open, 'chloe@example.com');
+        $this->insertEvent($id, 'alice@example.com', 'answer', 'waiting', 'open', 'Voici la réponse.', '2027-01-03 10:00:00');
+        $this->insertEvent($id, 'chloe@example.com', 'resume', 'waiting', 'open', 'Sans nouvelles, je reprends.', '2027-01-03 11:00:00');
+        $this->logIn('alice@example.com');
+
+        $crawler = $this->client->request('GET', '/tickets/'.$id);
+
+        $entries = $crawler->filter('ol.history > li');
+        $this->assertCount(2, $entries);
+        $this->assertStringContainsString('Réponse du demandeur', $entries->eq(0)->filter('.history-meta')->text());
+        $this->assertStringContainsString('Reprise sans réponse', $entries->eq(1)->filter('.history-meta')->text());
+        $this->assertStringNotContainsString('Reprise sans réponse', $entries->eq(0)->text());
+        $this->assertStringNotContainsString('Réponse du demandeur', $entries->eq(1)->text());
     }
 
     public function testTheRuleOfTheOwnTicketBeatsTheRole(): void

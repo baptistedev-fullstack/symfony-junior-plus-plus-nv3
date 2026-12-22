@@ -57,9 +57,9 @@ Ce `match` répond à une seule question : « ce passage existe-t-il ? ». Dès 
 
 | Besoin du projet | Avec `enum` et `match` | Avec `#[AsWorkflow]` |
 |---|---|---|
-| Savoir si un passage est possible | `canGoTo()`, mais par **état d'arrivée** : `Open` s'atteint par trois transitions différentes (`take`, `answer`, `reopen`), le `match` ne les distingue pas | `can($ticket, 'take')`, par **nom de transition** |
+| Savoir si un passage est possible | `canGoTo()`, mais par **état d'arrivée** : `Open` s'atteint par quatre transitions différentes (`take`, `answer`, `resume`, `reopen`), le `match` ne les distingue pas | `can($ticket, 'take')`, par **nom de transition** |
 | Dire **pourquoi** c'est refusé | à écrire, avec un type de retour pour la raison | `buildTransitionBlockerList()` : une liste de raisons, que le projet affiche ([fiche 3](03-gardes-et-voters.md)) |
-| Afficher seulement les boutons permis | une boucle sur les sept noms, avec les droits | `getEnabledTransitions()` ([TicketController::actions()](../../src/Controller/TicketController.php)) |
+| Afficher seulement les boutons permis | une boucle sur les huit noms, avec les droits | `getEnabledTransitions()` ([TicketController::actions()](../../src/Controller/TicketController.php)) |
 | Écrire l'historique et mettre l'email en file au bon moment | appeler ces deux services à la main, après chaque changement, dans chaque endroit qui change l'état | deux écouteurs sur l'événement `completed`, qui ne sont écrits qu'une fois ([fiche 4](04-evenements-et-ecouteurs.md)) |
 | Dessiner le parcours | un dessin à la main, qui finit par mentir | `workflow:dump`, contrôlé par un test ([diagramme.md](../diagramme.md)) |
 | Refuser un parcours incohérent | rien | le contrôle de la définition, vu plus haut |
@@ -69,7 +69,7 @@ Aucune de ces lignes n'est impossible avec l'approche C. Le composant les fourni
 ## Où le voir dans ce projet
 
 - [src/Ticket/TicketStatus.php](../../src/Ticket/TicketStatus.php) : les six états, avec leur libellé français dans `#[Place(description: …)]`.
-- [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php) : le nom (`ticket`), le sujet (`Ticket`), la propriété qui garde l'état (`status`), et les sept transitions.
+- [src/Ticket/TicketWorkflow.php](../../src/Ticket/TicketWorkflow.php) : le nom (`ticket`), le sujet (`Ticket`), la propriété qui garde l'état (`status`), et les huit transitions.
 - [src/Entity/Ticket.php](../../src/Entity/Ticket.php) : la propriété `status`, une énumération que Doctrine range dans une colonne texte (`enumType`).
 - [docs/diagramme.md](../diagramme.md) : le dessin, et le tableau des transitions.
 - [tests/Ticket/TicketWorkflowTest.php](../../tests/Ticket/TicketWorkflowTest.php), [tests/Ticket/TicketStatusTest.php](../../tests/Ticket/TicketStatusTest.php) et [tests/Ticket/StatusWritersTest.php](../../tests/Ticket/StatusWritersTest.php).
@@ -101,7 +101,7 @@ La description de chaque `#[Place]` est le libellé qu'on affiche : `TicketStatu
 public const string TAKE = 'take';
 ```
 
-La valeur de la constante est le **nom** de la transition (`'take'`) ; l'attribut donne son état de départ et son état d'arrivée. Écrire `TicketWorkflow::TAKE` plutôt que la chaîne `'take'` évite une faute de frappe que PHP ne verrait pas. Les sept constantes sont reprises par le voter, les écouteurs, le contrôleur, les fixtures et les tests.
+La valeur de la constante est le **nom** de la transition (`'take'`) ; l'attribut donne son état de départ et son état d'arrivée. Écrire `TicketWorkflow::TAKE` plutôt que la chaîne `'take'` évite une faute de frappe que PHP ne verrait pas. Les huit constantes sont reprises par le voter, les écouteurs, le contrôleur, les fixtures et les tests.
 
 ### Où l'état est rangé
 
@@ -125,16 +125,27 @@ $workflow->apply($ticket, 'inconnue');                 // lève UndefinedTransit
 
 Une transition qui n'existe pas lève `UndefinedTransitionException` : c'est une erreur de programmation, le projet ne l'attrape jamais. Une transition qui existe mais n'est pas possible lève `NotEnabledTransitionException`, et `buildTransitionBlockerList()` en donne les raisons. Quand c'est l'**état** qui bloque, la raison porte le code `TransitionBlocker::BLOCKED_BY_MARKING` et un message en anglais ; le projet ne l'affiche jamais et le remplace par une phrase française ([fiche 3](03-gardes-et-voters.md)).
 
-### Un ticket en attente ne se relance pas
+### Deux sorties de l'attente : `answer` et `resume`
 
-**Lu dans le code** (`TicketWorkflow` et `TicketVoter`). Depuis `waiting`, la seule transition est `answer`, réservée au demandeur. Un ticket en attente ne sort donc de cet état que par la réponse du demandeur : ni l'agent ni un responsable ne peuvent le relancer, le résoudre ou le clore (`resolve` part de `open`, `close` part de `resolved`). Si le demandeur ne répond jamais, le ticket reste en attente. Ce niveau n'a ni délai, ni relance automatique.
+**Lu dans le code** (`TicketWorkflow`, `TicketVoter`, `TicketGuard`). Depuis `waiting`, deux transitions mènent à `open` :
+
+| Transition | Qui | Ce qu'elle dit |
+|---|---|---|
+| `answer` | le demandeur | « voici ma réponse » |
+| `resume` | l'agent du ticket, ou un responsable | « je n'ai pas eu de réponse, je reprends le ticket » |
+
+Les deux ont le **même état de départ et le même état d'arrivée** : le diagramme montre deux flèches parallèles, et l'état seul ne dit pas laquelle a servi. C'est pourquoi chaque ligne d'historique et chaque email portent le **nom de l'action** (« Réponse du demandeur », « Reprise sans réponse »), écrit dans `TicketWorkflow::LABELS`. Sans lui, un lecteur de l'historique ne saurait pas si le demandeur a répondu.
+
+`resume` demande un commentaire (la raison de la reprise), prévient le demandeur, et **ne change pas l'agent** : un responsable qui reprend n'est pas inscrit comme agent du ticket. Comme `take`, `ask` et `resolve`, personne ne reprend son propre ticket, responsable compris. Le bouton s'appelle « Reprendre sans réponse ». « Répondre » et « Reprendre sans réponse » ne sont jamais proposés à la même personne : le premier est celui du demandeur, le second celui de l'agent ou d'un responsable qui n'est pas le demandeur (un test passe en revue sept profils, dont un responsable ou un agent qui a lui-même ouvert le ticket).
+
+Une fois le ticket « En cours », « Résoudre » redevient possible : un ticket abandonné par son demandeur se résout donc en deux actions (reprendre, puis résoudre), et l'historique garde la raison de la reprise. Une seule transition suffisait, au prix de ce deuxième clic. Ce niveau n'a ni délai, ni relance automatique : rien ne reprend un ticket tout seul.
 
 ## À essayer
 
 1. Affichez le diagramme : `php bin/console workflow:dump ticket --dump-format=mermaid` (avec Docker, ajoutez `docker compose exec app` devant). Comparez-le à [docs/diagramme.md](../diagramme.md).
 2. Regardez le service : `php bin/console debug:container state_machine.ticket --env=prod --no-debug` (avec une variable `APP_SECRET` quelconque). La classe est `Symfony\Component\Workflow\StateMachine`. En mode debug, `debug.state_machine.ticket` (un `TraceableWorkflow`) l'enveloppe pour le profileur.
 3. Dans `TicketWorkflow`, donnez deux arrivées à `take` comme ci-dessus, puis `php bin/console lint:container` : l'erreur citée plus haut. Remettez la ligne (`git checkout src/Ticket/TicketWorkflow.php`).
-4. Lancez `php bin/phpunit --filter StatusWritersTest`, puis ajoutez dans l'action `show()` de `TicketController` la ligne `$ticket->setStatus(TicketStatus::Closed);` : le test échoue et donne `Controller/TicketController.php:91` (le fichier et la ligne). Retirez-la.
+4. Lancez `php bin/phpunit --filter StatusWritersTest`, puis ajoutez dans l'action `show()` de `TicketController` la ligne `$ticket->setStatus(TicketStatus::Closed);` : le test échoue et nomme le fichier et la ligne fautifs (dans `TicketController`). Retirez-la.
 
 ## Commandes officielles utilisées
 

@@ -52,7 +52,7 @@ final class TicketVoter extends Voter
 
         [$granted, $reason] = match (substr($attribute, \strlen(self::PREFIX))) {
             TicketWorkflow::TAKE => [$isAgent, self::AGENT_ONLY],
-            TicketWorkflow::ASK, TicketWorkflow::RESOLVE => [$isTicketAgent || $isManager, self::TICKET_AGENT_ONLY],
+            TicketWorkflow::ASK, TicketWorkflow::RESUME, TicketWorkflow::RESOLVE => [$isTicketAgent || $isManager, self::TICKET_AGENT_ONLY],
             TicketWorkflow::ANSWER, TicketWorkflow::REOPEN, TicketWorkflow::CANCEL => [$isRequester, self::REQUESTER_ONLY],
             TicketWorkflow::CLOSE => [$isRequester || $isManager, self::REQUESTER_OR_MANAGER],
             default => [false, 'Cette action n\'existe pas.'],

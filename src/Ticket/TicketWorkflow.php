@@ -32,6 +32,9 @@ final class TicketWorkflow
     #[Transition(TicketStatus::Waiting, TicketStatus::Open)]
     public const string ANSWER = 'answer';
 
+    #[Transition(TicketStatus::Waiting, TicketStatus::Open)]
+    public const string RESUME = 'resume';
+
     #[Transition(TicketStatus::Open, TicketStatus::Resolved)]
     public const string RESOLVE = 'resolve';
 
@@ -43,4 +46,19 @@ final class TicketWorkflow
 
     #[Transition(TicketStatus::New, TicketStatus::Cancelled)]
     public const string CANCEL = 'cancel';
+
+    /**
+     * Le nom de chaque action dans l'historique et dans les emails. « answer » et « resume » ont les mêmes états de départ et
+     * d'arrivée : sans ce nom, rien ne les distinguerait.
+     */
+    public const array LABELS = [
+        self::TAKE => 'Prise en charge',
+        self::ASK => 'Question',
+        self::ANSWER => 'Réponse du demandeur',
+        self::RESUME => 'Reprise sans réponse',
+        self::RESOLVE => 'Résolution',
+        self::REOPEN => 'Réouverture',
+        self::CLOSE => 'Clôture',
+        self::CANCEL => 'Annulation',
+    ];
 }

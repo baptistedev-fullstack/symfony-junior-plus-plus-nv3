@@ -10,7 +10,7 @@ Ce projet distingue quatre contrôles, et chacun a sa place :
 |---|---|---|
 | **L'état** | Le passage existe-t-il depuis l'état actuel ? | Le workflow lui-même ([fiche 1](01-machine-a-etats.md)) |
 | **Le droit** | Cette personne a-t-elle le droit de faire cette action sur ce ticket ? | [TicketVoter](../../src/Security/Voter/TicketVoter.php) |
-| **La règle métier** | Personne ne prend, ne questionne ni ne résout son propre ticket | [TicketGuard](../../src/Ticket/TicketGuard.php) |
+| **La règle métier** | Personne ne prend, ne questionne, ne reprend ni ne résout son propre ticket | [TicketGuard](../../src/Ticket/TicketGuard.php) |
 | **Le commentaire** | L'action exige-t-elle un commentaire, et est-il acceptable ? | [TicketDesk](../../src/Ticket/TicketDesk.php), pas dans une garde : voir plus bas |
 
 ## Pourquoi ça existe
@@ -35,19 +35,20 @@ Un droit répond à « qui ? » et dépend du rôle et du lien avec le ticket : 
 | `take` | new → open | un agent, un responsable | aucun |
 | `ask` | open → waiting | l'agent du ticket, un responsable | obligatoire |
 | `answer` | waiting → open | le demandeur | obligatoire |
+| `resume` | waiting → open | l'agent du ticket, un responsable | obligatoire |
 | `resolve` | open → resolved | l'agent du ticket, un responsable | obligatoire |
 | `reopen` | resolved → open | le demandeur | obligatoire |
 | `close` | resolved → closed | le demandeur, un responsable | facultatif |
 | `cancel` | new → cancelled | le demandeur | facultatif |
 
-**En plus**, une règle qui l'emporte sur les rôles : personne ne prend, ne questionne ni ne résout **son propre** ticket, responsable compris.
+**En plus**, une règle qui l'emporte sur les rôles : personne ne prend, ne questionne, ne reprend ni ne résout **son propre** ticket, responsable compris.
 
 Les rôles sont `ROLE_USER` (tout membre), `ROLE_AGENT` et `ROLE_MANAGER`, avec la hiérarchie de [security.yaml](../../config/packages/security.yaml) : un responsable est aussi agent, un agent est aussi membre. Le voter ne lit donc pas `getRoles()` mais `RoleHierarchyInterface::getReachableRoleNames()`.
 
 ```php
 [$granted, $reason] = match (substr($attribute, \strlen(self::PREFIX))) {
     TicketWorkflow::TAKE => [$isAgent, self::AGENT_ONLY],
-    TicketWorkflow::ASK, TicketWorkflow::RESOLVE => [$isTicketAgent || $isManager, self::TICKET_AGENT_ONLY],
+    TicketWorkflow::ASK, TicketWorkflow::RESUME, TicketWorkflow::RESOLVE => [$isTicketAgent || $isManager, self::TICKET_AGENT_ONLY],
     TicketWorkflow::ANSWER, TicketWorkflow::REOPEN, TicketWorkflow::CANCEL => [$isRequester, self::REQUESTER_ONLY],
     TicketWorkflow::CLOSE => [$isRequester || $isManager, self::REQUESTER_OR_MANAGER],
     default => [false, 'Cette action n\'existe pas.'],
@@ -120,7 +121,7 @@ Le voter et la garde demandent « cette personne est-elle le demandeur ? », le 
 Les deux côtés ne se trompent pas pareil :
 
 - **Côté voter** (« est-ce le demandeur qui répond ? ») : le demandeur est refusé à tort. C'est le côté **sûr** : l'erreur se voit tout de suite, avec un message trompeur.
-- **Côté garde** (« est-ce son propre ticket ? ») : la règle ne se déclenche plus, et le voter, lui, accorde `take`, `ask` et `resolve` à un agent ou un responsable. Le responsable peut alors **traiter sa propre demande**, sans erreur : c'est le côté **permissif**, silencieux, le pire.
+- **Côté garde** (« est-ce son propre ticket ? ») : la règle ne se déclenche plus, et le voter, lui, accorde `take`, `ask`, `resume` et `resolve` à un agent ou un responsable. Le responsable peut alors **traiter sa propre demande**, sans erreur : c'est le côté **permissif**, silencieux, le pire.
 
 Les tests ne le voyaient pas : tous ceux de la matrice partagent les mêmes objets en mémoire. Un test sur la vraie base ([TicketIdentityTest](../../tests/Ticket/TicketIdentityTest.php)) charge le ticket après avoir vidé l'EntityManager, et vérifie que `assertNotSame($ticket->getRequester(), $this->loggedIn())` : deux objets pour un membre. Mesuré pour ce guide, en remettant `===` à la place de `is()` :
 
@@ -139,8 +140,8 @@ Les droits supposent un utilisateur connecté. `access_control` exige `ROLE_USER
 
 1. Affichez les gardes du workflow : `php bin/console debug:event-dispatcher workflow.ticket.guard`.
 2. Dans `TicketGuard`, remplacez `$ticket->getRequester()->is($user)` par `$ticket->getRequester() === $user` : `php bin/phpunit --filter TicketIdentityTest` échoue sur un seul test. Remettez `is()` (`git checkout src/Ticket/TicketGuard.php`).
-3. Lancez `php bin/phpunit --filter TransitionMatrixTest` : 252 cas, dont 16 permis.
-4. Connectez-vous comme `emma@example.com` (responsable) et ouvrez un ticket : sur sa propre page, aucune action `take`, `ask` ou `resolve` n'est proposée.
+3. Lancez `php bin/phpunit --filter TransitionMatrixTest` : 288 cas, dont 18 permis.
+4. Connectez-vous comme `emma@example.com` (responsable) et ouvrez un ticket : sur sa propre page, aucune action `take`, `ask`, `resume` ou `resolve` n'est proposée.
 
 ## Commandes officielles utilisées
 

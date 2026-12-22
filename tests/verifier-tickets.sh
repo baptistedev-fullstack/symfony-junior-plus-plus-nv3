@@ -21,7 +21,9 @@
 #   3. un email à Alice dans Mailpit, un seul (deux lectures, à quelques secondes d'écart) ; le lien de l'email mène à la
 #      page du ticket ; ni l'agent ni l'auteur n'en reçoit ;
 #   4. Bob reçoit 404 sur le ticket d'Alice, comme sur un numéro qui n'existe pas ; un jeton faux est refusé ;
-#   5. précision, réponse, résolution et clôture, avec l'email attendu à chaque fois ;
+#   5. précision, réponse, résolution et clôture, avec l'email attendu à chaque fois ; puis une clôture par la
+#      responsable (le demandeur et l'agent reçoivent un email chacun, la responsable aucun), puis une reprise sans
+#      réponse (le demandeur est prévenu ; « Répondre » et « Reprendre sans réponse » ne vont jamais à la même personne) ;
 #   6. un refus, puis la requête suivante servie par le même processus FrankenPHP (un seul worker) réussit ;
 #   7. worker arrêté pendant un changement d'état, puis relancé : l'email arrive ;
 #   8. Mailpit arrêté pendant un changement d'état : le changement réussit vite, et l'email part au retour.
@@ -247,6 +249,13 @@ adresse_mailpit() {
 # compter_emails <destinataire> <ticket> -> $emails. Échoue si Mailpit ne répond pas : ce n'est pas « 0 email ».
 compter_emails() {
   reponse="$(curl --silent --show-error --fail --max-time 10 --get --data-urlencode "query=to:$1 subject:\"Ticket n° $2 :\"" "$mailpit/api/v1/search")" \
+    || echec "Mailpit ne répond pas sur $mailpit." "Voir : docker compose -p $projet logs mailer"
+  emails="$(printf '%s' "$reponse" | jq -er '.messages_count')" || echec "réponse de Mailpit illisible" "attendu : messages_count" "reçu    : $reponse"
+}
+
+# emails_du_ticket <ticket> : tous les emails du ticket, quel que soit le destinataire (aucun filtre « to: »).
+emails_du_ticket() {
+  reponse="$(curl --silent --show-error --fail --max-time 10 --get --data-urlencode "query=subject:\"Ticket n° $1 :\"" "$mailpit/api/v1/search")" \
     || echec "Mailpit ne répond pas sur $mailpit." "Voir : docker compose -p $projet logs mailer"
   emails="$(printf '%s' "$reponse" | jq -er '.messages_count')" || echec "réponse de Mailpit illisible" "attendu : messages_count" "reçu    : $reponse"
 }
@@ -511,6 +520,50 @@ relire_emails alice@example.com "$premier_ticket" 3 4
 relire_emails "$agent_email" "$premier_ticket" 2 0
 verifier "lignes d'historique du ticket $premier_ticket" 5 "$(sql "SELECT count(*) FROM ticket_event WHERE ticket_id = $premier_ticket")"
 verifier "état final du ticket $premier_ticket" closed "$(sql "SELECT status FROM ticket WHERE id = $premier_ticket")"
+verifier "messages restants dans la file" 0 "$(file_attente)"
+
+echo "== 5 bis. Une clôture par la responsable : le demandeur et l'agent, deux emails exactement =="
+emma="$dossier/emma"
+connecter "$emma" emma@example.com
+ouvrir "$alice" "Contrôle de clôture $(basename "$dossier")"
+ticket_cloture="$ticket"
+agir "$dossier/chloe1" "$ticket_cloture" take "" "En cours"
+agir "$dossier/chloe1" "$ticket_cloture" resolve "Poste réinstallé." "Résolu"
+attendre_email alice@example.com "$ticket_cloture" 2 60
+relire_emails alice@example.com "$ticket_cloture" 2 4
+compter_emails chloe@example.com "$ticket_cloture"
+verifier "emails de Chloé avant la clôture (l'auteur de la prise et de la résolution n'en reçoit pas)" 0 "$emails"
+agir "$emma" "$ticket_cloture" close "" "Clos"
+attendre_email alice@example.com "$ticket_cloture" 3 60
+attendre_email chloe@example.com "$ticket_cloture" 1 60
+relire_emails alice@example.com "$ticket_cloture" 3 4
+relire_emails chloe@example.com "$ticket_cloture" 1 0
+relire_emails emma@example.com "$ticket_cloture" 0 0
+emails_du_ticket "$ticket_cloture"
+verifier "tous les emails du ticket $ticket_cloture, sans filtre de destinataire (2 avant la clôture + 2 de la clôture)" 4 "$emails"
+verifier "messages restants dans la file" 0 "$(file_attente)"
+
+echo "== 5 ter. Une reprise sans réponse : le demandeur est prévenu, Répondre et Reprendre ne vont jamais à la même personne =="
+ouvrir "$alice" "Contrôle de reprise $(basename "$dossier")"
+ticket_reprise="$ticket"
+agir "$dossier/chloe1" "$ticket_reprise" take "" "En cours"
+agir "$dossier/chloe1" "$ticket_reprise" ask "Quel modèle d'écran voulez-vous ?" "En attente"
+attendre_email alice@example.com "$ticket_reprise" 2 60
+get "$alice" "/tickets/$ticket_reprise"
+grep -q "formaction=\"/tickets/$ticket_reprise/answer\"" "$dossier/corps" || echec "bouton « answer » pour le demandeur" "attendu : proposé" "reçu    : absent"
+grep -q "formaction=\"/tickets/$ticket_reprise/resume\"" "$dossier/corps" && echec "bouton « resume » pour le demandeur" "attendu : jamais proposé au demandeur" "reçu    : présent"
+get "$dossier/chloe1" "/tickets/$ticket_reprise"
+grep -q "formaction=\"/tickets/$ticket_reprise/resume\"" "$dossier/corps" || echec "bouton « resume » pour l'agent" "attendu : proposé" "reçu    : absent"
+grep -q "formaction=\"/tickets/$ticket_reprise/answer\"" "$dossier/corps" && echec "bouton « answer » pour l'agent" "attendu : jamais proposé à l'agent" "reçu    : présent"
+echo "OK : « Répondre » au demandeur seul, « Reprendre sans réponse » à l'agent seul"
+agir "$dossier/chloe1" "$ticket_reprise" resume "Sans réponse depuis trois jours : je reprends." "En cours"
+attendre_email alice@example.com "$ticket_reprise" 3 60
+relire_emails alice@example.com "$ticket_reprise" 3 4
+compter_emails chloe@example.com "$ticket_reprise"
+verifier "emails de Chloé pour le ticket $ticket_reprise (l'auteur de la reprise n'en reçoit pas)" 0 "$emails"
+verifier "état du ticket $ticket_reprise après la reprise" open "$(sql "SELECT status FROM ticket WHERE id = $ticket_reprise")"
+verifier "agent du ticket $ticket_reprise après la reprise" chloe@example.com "$(sql "SELECT m.email FROM ticket t JOIN member m ON m.id = t.agent_id WHERE t.id = $ticket_reprise")"
+verifier "ligne d'historique de la reprise" resume "$(sql "SELECT transition FROM ticket_event WHERE ticket_id = $ticket_reprise ORDER BY occurred_at DESC, id DESC LIMIT 1")"
 verifier "messages restants dans la file" 0 "$(file_attente)"
 
 echo "== 6. Un refus, puis la requête suivante dans le même processus =="

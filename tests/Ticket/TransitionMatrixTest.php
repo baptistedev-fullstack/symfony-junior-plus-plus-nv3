@@ -15,7 +15,7 @@ use Symfony\Component\Workflow\Exception\NotEnabledTransitionException;
 use Symfony\Component\Workflow\TransitionBlocker;
 
 /**
- * La preuve du niveau : 6 états x 7 transitions x 6 profils = 252 cas.
+ * La preuve du niveau : 6 états x 8 transitions x 6 profils = 288 cas.
  * Les cas permis sont écrits en dur ci-dessous, sans lire le code ; tout le reste doit être refusé.
  */
 class TransitionMatrixTest extends KernelTestCase
@@ -30,7 +30,7 @@ class TransitionMatrixTest extends KernelTestCase
     private const array PROFILES = [self::REQUESTER, self::OTHER_MEMBER, self::TICKET_AGENT, self::OTHER_AGENT, self::MANAGER, self::MANAGER_REQUESTER];
 
     /**
-     * Les 16 cas permis : état du ticket, transition, profil.
+     * Les 18 cas permis : état du ticket, transition, profil.
      *
      * @var list<array{TicketStatus, string, string}>
      */
@@ -42,6 +42,8 @@ class TransitionMatrixTest extends KernelTestCase
         [TicketStatus::Open, 'ask', self::MANAGER],
         [TicketStatus::Waiting, 'answer', self::REQUESTER],
         [TicketStatus::Waiting, 'answer', self::MANAGER_REQUESTER],
+        [TicketStatus::Waiting, 'resume', self::TICKET_AGENT],
+        [TicketStatus::Waiting, 'resume', self::MANAGER],
         [TicketStatus::Open, 'resolve', self::TICKET_AGENT],
         [TicketStatus::Open, 'resolve', self::MANAGER],
         [TicketStatus::Resolved, 'reopen', self::REQUESTER],
@@ -82,7 +84,7 @@ class TransitionMatrixTest extends KernelTestCase
     public static function everyCase(): iterable
     {
         foreach (TicketStatus::cases() as $status) {
-            foreach (['take', 'ask', 'answer', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
+            foreach (['take', 'ask', 'answer', 'resume', 'resolve', 'reopen', 'close', 'cancel'] as $transition) {
                 foreach (self::PROFILES as $profile) {
                     yield \sprintf('%s, %s, %s', $status->value, $transition, $profile) => [$status, $transition, $profile];
                 }
@@ -90,11 +92,11 @@ class TransitionMatrixTest extends KernelTestCase
         }
     }
 
-    public function testThereAreTwoHundredFiftyTwoCasesAndSixteenAllowed(): void
+    public function testThereAreTwoHundredEightyEightCasesAndEighteenAllowed(): void
     {
-        $this->assertCount(252, iterator_to_array(self::everyCase()));
-        $this->assertCount(16, self::ALLOWED);
-        $this->assertSame(16, \count(array_unique(array_map(static fn (array $case) => implode('|', [$case[0]->value, $case[1], $case[2]]), self::ALLOWED))));
+        $this->assertCount(288, iterator_to_array(self::everyCase()));
+        $this->assertCount(18, self::ALLOWED);
+        $this->assertSame(18, \count(array_unique(array_map(static fn (array $case) => implode('|', [$case[0]->value, $case[1], $case[2]]), self::ALLOWED))));
     }
 
     #[DataProvider('everyCase')]
@@ -109,9 +111,10 @@ class TransitionMatrixTest extends KernelTestCase
     public function testAnAllowedTransitionMovesTheTicketAndAForbiddenOneDoesNot(): void
     {
         $ticket = $this->ticketFor(TicketStatus::New, self::TICKET_AGENT);
-        // Une prise écrit l'agent et l'historique : l'auteur doit exister en base.
+        // Une prise écrit l'agent et l'historique, et prévient le demandeur par son identifiant : les deux doivent exister en base.
         $entityManager = static::getContainer()->get(EntityManagerInterface::class);
         $entityManager->persist($this->members[self::TICKET_AGENT]);
+        $entityManager->persist($this->members[self::REQUESTER]);
         $entityManager->flush();
         $this->workflow()->apply($ticket, 'take');
         $this->assertSame(TicketStatus::Open, $ticket->getStatus());
@@ -134,6 +137,10 @@ class TransitionMatrixTest extends KernelTestCase
         yield 'un autre agent résout' => [TicketStatus::Open, 'resolve', self::OTHER_AGENT, self::DENIED_TICKET_AGENT, 'denied'];
         yield 'un autre membre répond' => [TicketStatus::Waiting, 'answer', self::OTHER_MEMBER, self::DENIED_REQUESTER, 'denied'];
         yield 'un responsable répond à la place' => [TicketStatus::Waiting, 'answer', self::MANAGER, self::DENIED_REQUESTER, 'denied'];
+        yield 'un demandeur membre reprend son ticket : propre ticket d\'abord' => [TicketStatus::Waiting, 'resume', self::REQUESTER, self::OWN_TICKET, 'own_ticket'];
+        yield 'un responsable reprend son ticket' => [TicketStatus::Waiting, 'resume', self::MANAGER_REQUESTER, self::OWN_TICKET, 'own_ticket'];
+        yield 'un autre agent reprend' => [TicketStatus::Waiting, 'resume', self::OTHER_AGENT, self::DENIED_TICKET_AGENT, 'denied'];
+        yield 'un autre membre reprend' => [TicketStatus::Waiting, 'resume', self::OTHER_MEMBER, self::DENIED_TICKET_AGENT, 'denied'];
         yield 'un agent rouvre' => [TicketStatus::Resolved, 'reopen', self::TICKET_AGENT, self::DENIED_REQUESTER, 'denied'];
         yield 'un responsable annule' => [TicketStatus::New, 'cancel', self::MANAGER, self::DENIED_REQUESTER, 'denied'];
         yield 'un autre membre clôt' => [TicketStatus::Resolved, 'close', self::OTHER_MEMBER, self::DENIED_REQUESTER_OR_MANAGER, 'denied'];

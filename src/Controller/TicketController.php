@@ -31,6 +31,7 @@ final class TicketController extends AbstractController
         TicketWorkflow::TAKE => 'Prendre le ticket',
         TicketWorkflow::ASK => 'Poser une question',
         TicketWorkflow::ANSWER => 'Répondre',
+        TicketWorkflow::RESUME => 'Reprendre sans réponse',
         TicketWorkflow::RESOLVE => 'Résoudre',
         TicketWorkflow::REOPEN => 'Rouvrir le ticket',
         TicketWorkflow::CLOSE => 'Clore le ticket',

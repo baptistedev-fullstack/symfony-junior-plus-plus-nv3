@@ -3,6 +3,7 @@
 namespace App\Tests\Controller;
 
 use App\DataFixtures\AppFixtures;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -80,6 +81,24 @@ class LoginTest extends WebTestCase
         $this->client->request('GET', '/');
 
         $this->assertResponseRedirects('/connexion');
+    }
+
+    public function testAnOutdatedPasswordHashIsReplacedAtLogin(): void
+    {
+        // Un compte ancien : le mot de passe est haché avec un coût de 5, alors que le site en demande 4 en test (security.yaml).
+        $connection = static::getContainer()->get(Connection::class);
+        $old = password_hash('motdepasse', \PASSWORD_BCRYPT, ['cost' => 5]);
+        $connection->executeStatement('UPDATE member SET password = ? WHERE email = ?', [$old, 'alice@example.com']);
+
+        $this->logIn('alice@example.com', 'motdepasse');
+
+        $this->assertResponseRedirects('/tickets');
+        $new = (string) $connection->fetchOne('SELECT password FROM member WHERE email = ?', ['alice@example.com']);
+        $this->assertNotSame($old, $new, 'Le hash ancien est remplacé.');
+        $this->assertStringStartsWith('$2y$04$', $new, 'Le nouveau hash suit le coût demandé par le site.');
+        $this->assertTrue(password_verify('motdepasse', $new), 'Le mot de passe reste le même.');
+        // Les autres comptes ne bougent pas : seul celui qui vient de se connecter est mis à jour.
+        $this->assertNotSame($new, (string) $connection->fetchOne('SELECT password FROM member WHERE email = ?', ['bob@example.com']));
     }
 
     public function testLogoutNeedsAPost(): void

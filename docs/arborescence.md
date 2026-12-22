@@ -67,14 +67,14 @@ Il n'y a **pas** de fichier `workflow.yaml` : le workflow est déclaré par des 
 | [src/Ticket/TicketGuard.php](../src/Ticket/TicketGuard.php) | écrit | La garde ([fiche 3](formations/03-gardes-et-voters.md)) |
 | [src/Ticket/TicketAssignment.php](../src/Ticket/TicketAssignment.php) | écrit | Celui qui prend le ticket en devient l'agent |
 | [src/Ticket/TicketHistory.php](../src/Ticket/TicketHistory.php) | écrit | Écrit la ligne d'historique |
-| [src/Ticket/TicketNotifier.php](../src/Ticket/TicketNotifier.php) | écrit | Met l'email en file ; dit qui prévenir |
+| [src/Ticket/TicketNotifier.php](../src/Ticket/TicketNotifier.php) | écrit | Met les emails en file (un message par destinataire) ; dit qui prévenir |
 | [src/Ticket/TicketActor.php](../src/Ticket/TicketActor.php) | écrit | Le membre connecté, tel que Doctrine l'enregistre |
 | [src/Ticket/TicketText.php](../src/Ticket/TicketText.php) | écrit | Nettoyer et contrôler les textes saisis (espaces, caractères invisibles) |
 | [src/Ticket/TransitionRefused.php](../src/Ticket/TransitionRefused.php) | écrit | L'exception d'un refus, au message affichable |
 | [src/Security/Voter/TicketVoter.php](../src/Security/Voter/TicketVoter.php) | `make:voter` | Les droits par transition |
 | [src/Controller/HomeController.php](../src/Controller/HomeController.php), [SecurityController.php](../src/Controller/SecurityController.php), [TicketController.php](../src/Controller/TicketController.php) | écrit | Les pages |
 | [src/Form/TicketType.php](../src/Form/TicketType.php), [TransitionType.php](../src/Form/TransitionType.php) | écrit | Le formulaire d'ouverture ; le commentaire et le jeton CSRF d'une action |
-| [src/Message/TicketChanged.php](../src/Message/TicketChanged.php) | écrit | Le message en file : l'identifiant d'une ligne d'historique |
+| [src/Message/TicketChanged.php](../src/Message/TicketChanged.php) | écrit | Le message en file, un par destinataire : l'identifiant d'une ligne d'historique et celui du destinataire |
 | [src/MessageHandler/SendTicketEmail.php](../src/MessageHandler/SendTicketEmail.php) | écrit | Envoie l'email, dans le worker |
 | [src/DataFixtures/AppFixtures.php](../src/DataFixtures/AppFixtures.php) | écrit | Les données de démonstration : [base-de-donnees.md](base-de-donnees.md) |
 | [src/Migrations/Version20261222091517.php](../src/Migrations/Version20261222091517.php) | `make:migration` | Crée les tables |
@@ -93,13 +93,14 @@ Il n'y a **pas** de fichier `workflow.yaml` : le workflow est déclaré par des 
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
-| [tests/Ticket/TransitionMatrixTest.php](../tests/Ticket/TransitionMatrixTest.php) | 252 cas : 6 états, 7 transitions, 6 profils ([fiche 8](formations/08-tester-un-processus.md)) |
+| [tests/Ticket/TransitionMatrixTest.php](../tests/Ticket/TransitionMatrixTest.php) | 288 cas : 6 états, 8 transitions, 6 profils ([fiche 8](formations/08-tester-un-processus.md)) |
 | [tests/Ticket/TicketWorkflowTest.php](../tests/Ticket/TicketWorkflowTest.php), [TicketStatusTest.php](../tests/Ticket/TicketStatusTest.php), [StatusWritersTest.php](../tests/Ticket/StatusWritersTest.php) | La définition, les libellés, l'écriture de l'état |
 | [tests/Ticket/TicketDeskTest.php](../tests/Ticket/TicketDeskTest.php), [TicketDeskConcurrencyTest.php](../tests/Ticket/TicketDeskConcurrencyTest.php), [apply-in-process.php](../tests/Ticket/apply-in-process.php) | Le bureau : refus, annulation, course entre deux processus |
 | [tests/Ticket/TicketIdentityTest.php](../tests/Ticket/TicketIdentityTest.php), [ListenerOrderTest.php](../tests/Ticket/ListenerOrderTest.php), [TicketNotifierTest.php](../tests/Ticket/TicketNotifierTest.php), [TicketTextTest.php](../tests/Ticket/TicketTextTest.php) | Deux objets pour un même membre, l'ordre des écouteurs, qui est prévenu, les textes |
 | [tests/Ticket/DeskTestCase.php](../tests/Ticket/DeskTestCase.php), [FailureSwitch.php](../tests/Ticket/FailureSwitch.php) | L'aide commune ; la panne à la demande |
 | [tests/Controller/](../tests/Controller/TicketPageTest.php) | Les pages, la connexion, les actions, les erreurs |
-| [tests/Entity/TicketTest.php](../tests/Entity/TicketTest.php), [tests/Repository/TicketRepositoryTest.php](../tests/Repository/TicketRepositoryTest.php), [tests/DataFixtures/AppFixturesTest.php](../tests/DataFixtures/AppFixturesTest.php) | Les entités, les requêtes, les données de démonstration |
+| [tests/Entity/TicketTest.php](../tests/Entity/TicketTest.php), [tests/Repository/TicketRepositoryTest.php](../tests/Repository/TicketRepositoryTest.php), [MemberRepositoryTest.php](../tests/Repository/MemberRepositoryTest.php), [tests/DataFixtures/AppFixturesTest.php](../tests/DataFixtures/AppFixturesTest.php) | Les entités, les requêtes, le changement de hash d'un mot de passe, les données de démonstration |
+| [tests/Security/TicketVoterTest.php](../tests/Security/TicketVoterTest.php) | Un compte qui n'est pas un membre est refusé, avec sa raison |
 | [tests/MessageHandler/SendTicketEmailTest.php](../tests/MessageHandler/SendTicketEmailTest.php), [tests/Config/MessengerConfigTest.php](../tests/Config/MessengerConfigTest.php) | L'email, la configuration de la file |
 | [tests/Docs/](../tests/Docs/DocsConsistencyTest.php) | La cohérence de cette documentation, et le diagramme |
 | [tests/Support/](../tests/Support/TicketWebTestCase.php) | Aides : cas de base des pages, compteur de requêtes SQL, pages d'erreur des visiteurs |

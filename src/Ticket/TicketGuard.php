@@ -21,8 +21,8 @@ final readonly class TicketGuard
     public const string OWN_TICKET = 'own_ticket';
     public const string DENIED = 'denied';
 
-    /** Personne ne prend, ne questionne ni ne résout son propre ticket, responsable compris. */
-    private const array NOT_ON_OWN_TICKET = [TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESOLVE];
+    /** Personne ne prend, ne questionne, ne reprend ni ne résout son propre ticket, responsable compris. */
+    private const array NOT_ON_OWN_TICKET = [TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESUME, TicketWorkflow::RESOLVE];
 
     public function __construct(private Security $security)
     {
