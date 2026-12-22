@@ -138,6 +138,36 @@ class TicketDeskTest extends DeskTestCase
         $this->assertFailureRollsEverythingBack(FailureSwitch::WHILE_QUEUEING);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function failuresOfAClosure(): iterable
+    {
+        yield 'au second message' => [FailureSwitch::WHILE_QUEUEING_THE_SECOND];
+        yield 'après le changement, les deux messages étant en file' => [FailureSwitch::AFTER_THE_CHANGE];
+    }
+
+    #[DataProvider('failuresOfAClosure')]
+    public function testAFailureDuringAClosureRemovesBothMessages(string $when): void
+    {
+        // Un responsable clôt : un message pour le demandeur, un pour l'agent. Le premier est déjà en file quand la panne survient.
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Resolved, 'chloe@example.com');
+        $id = $this->ticketId($ticket);
+        $this->logIn('emma@example.com');
+        static::getContainer()->get(FailureSwitch::class)->arm($when);
+
+        try {
+            $this->desk->apply($ticket, TicketWorkflow::CLOSE);
+            $this->fail('La panne simulée n\'a pas eu lieu.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Panne simulée '.$when.'.', $e->getMessage());
+        }
+
+        $this->assertSame('resolved', $this->statusOf($id));
+        $this->assertSame(0, $this->eventCount($id));
+        $this->assertSame(0, $this->queuedCount(), 'Ni le premier message ni le second.');
+    }
+
     private function assertFailureRollsEverythingBack(string $when): void
     {
         $ticket = $this->ticket('alice@example.com');

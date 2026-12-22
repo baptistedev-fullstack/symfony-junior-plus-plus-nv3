@@ -99,7 +99,20 @@ class SendTicketEmailTest extends DeskTestCase
     {
         $handler = static::getContainer()->get(SendTicketEmail::class);
 
-        $handler(new TicketChanged(Uuid::v7()));
+        $handler(new TicketChanged(Uuid::v7(), $this->member('alice@example.com')->getId() ?? 0));
+
+        $this->assertEmailCount(0);
+    }
+
+    public function testAMissingRecipientIsAcknowledged(): void
+    {
+        $ticket = $this->ticket('alice@example.com');
+        $this->logIn('chloe@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::TAKE);
+        $message = $this->queuedMessages()[0];
+        $this->assertInstanceOf(TicketChanged::class, $message);
+
+        static::getContainer()->get(SendTicketEmail::class)(new TicketChanged($message->eventId, 2147483647));
 
         $this->assertEmailCount(0);
     }
@@ -111,9 +124,50 @@ class SendTicketEmailTest extends DeskTestCase
         $this->desk->apply($ticket, TicketWorkflow::CANCEL);
         $eventId = Uuid::fromString((string) $this->connection()->fetchOne('SELECT id FROM ticket_event WHERE ticket_id = ?', [$this->ticketId($ticket)]));
 
-        static::getContainer()->get(SendTicketEmail::class)(new TicketChanged($eventId));
+        static::getContainer()->get(SendTicketEmail::class)(new TicketChanged($eventId, $this->member('alice@example.com')->getId() ?? 0));
 
         $this->assertEmailCount(0);
+    }
+
+    /**
+     * Le message nomme un destinataire, mais le handler relit la règle : une personne qui n'en fait pas partie ne reçoit rien.
+     */
+    public function testAPersonWhoIsNotARecipientOfTheEventReceivesNothing(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Resolved, 'chloe@example.com');
+        $this->logIn('emma@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::CLOSE);
+        $message = $this->queuedMessages()[0];
+        $this->assertInstanceOf(TicketChanged::class, $message);
+        $handler = static::getContainer()->get(SendTicketEmail::class);
+
+        // Bob n'est ni le demandeur ni l'agent, Emma est l'auteur de la clôture.
+        foreach (['bob@example.com', 'emma@example.com'] as $email) {
+            $handler(new TicketChanged($message->eventId, $this->member($email)->getId() ?? 0));
+        }
+
+        $this->assertEmailCount(0);
+    }
+
+    public function testTheRequesterIsToldTheTicketIsClosedWithoutBeingInvitedToAnythingElse(): void
+    {
+        $ticket = $this->ticket('alice@example.com', TicketStatus::Resolved, 'chloe@example.com');
+        $this->logIn('emma@example.com');
+        $this->desk->apply($ticket, TicketWorkflow::CLOSE);
+
+        $this->deliver();
+
+        $this->assertEmailCount(2);
+        $toRequester = self::getMailerMessages()[0];
+        $this->assertInstanceOf(Email::class, $toRequester);
+        $this->assertSame(['alice@example.com'], array_map(static fn ($a) => $a->getAddress(), $toRequester->getTo()));
+        foreach ([(string) $toRequester->getHtmlBody(), (string) $toRequester->getTextBody()] as $body) {
+            $this->assertStringContainsString('Emma Laurent', $body);
+            $this->assertStringContainsString('« Clos »', $body);
+            foreach (['Rouvrir', 'Répondre', 'Reprendre', 'Résoudre', 'répondre'] as $invitation) {
+                $this->assertStringNotContainsString($invitation, $body);
+            }
+        }
     }
 
     public function testTheEmailDoesNotGoThroughTheQueueAgain(): void

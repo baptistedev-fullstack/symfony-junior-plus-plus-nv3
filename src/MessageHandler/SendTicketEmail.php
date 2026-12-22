@@ -2,6 +2,7 @@
 
 namespace App\MessageHandler;
 
+use App\Entity\Member;
 use App\Entity\TicketEvent;
 use App\Message\TicketChanged;
 use App\Ticket\TicketNotifier;
@@ -13,7 +14,7 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Envoie l'email d'un changement d'état. Il tourne dans le worker, après la validation de la transaction :
+ * Envoie l'email d'un changement d'état à un destinataire. Il tourne dans le worker, après la validation de la transaction :
  * la ligne d'historique existe, ou n'a jamais existé.
  * Une erreur d'envoi remonte telle quelle : Messenger refait une tentative, puis garde le message dans « failed ».
  */
@@ -30,12 +31,16 @@ final readonly class SendTicketEmail
     public function __invoke(TicketChanged $message): void
     {
         $line = $this->entityManager->find(TicketEvent::class, $message->eventId);
-        // Sans ligne à raconter, réessayer ne servirait à rien : le message est acquitté sans erreur.
+        // Sans ligne à raconter ou sans destinataire, réessayer ne servirait à rien : le message est acquitté sans erreur.
         if (null === $line) {
             return;
         }
-        $recipient = TicketNotifier::recipientOf($line);
+        $recipient = $this->entityManager->find(Member::class, $message->recipientId);
         if (null === $recipient) {
+            return;
+        }
+        // Le message nomme un destinataire, la règle reste celle de TicketNotifier : une personne qui n'en fait pas partie ne reçoit rien.
+        if (!array_any(TicketNotifier::recipientsOf($line), static fn (Member $member) => $member->is($recipient))) {
             return;
         }
 

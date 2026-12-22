@@ -11,7 +11,7 @@ use Symfony\Component\Workflow\Attribute\AsCompletedListener;
 use Symfony\Component\Workflow\Event\CompletedEvent;
 
 /**
- * Met l'email en file, dans la transaction du changement d'état : s'il est annulé, le message l'est avec lui.
+ * Met les emails en file (un message par destinataire), dans la transaction du changement d'état : s'il est annulé, les messages le sont avec lui.
  * Passe après TicketHistory, dont il a besoin de la ligne.
  */
 #[AsCompletedListener(workflow: 'ticket', after: TicketHistory::class)]
@@ -32,28 +32,46 @@ final readonly class TicketNotifier
         if ($line->getTransition() !== $event->getTransition()?->getName()) {
             throw new \LogicException('La ligne d\'historique ne correspond pas à ce changement d\'état.');
         }
-        if (null === self::recipientOf($line)) {
-            return;
+        foreach (self::recipientsOf($line) as $recipient) {
+            $recipientId = $recipient->getId() ?? throw new \LogicException('Un destinataire sans identifiant : le membre n\'est pas enregistré.');
+            $this->bus->dispatch(new TicketChanged($line->getId(), $recipientId));
         }
-
-        $this->bus->dispatch(new TicketChanged($line->getId()));
     }
 
     /**
-     * Qui prévenir : le demandeur quand un agent agit (prise, question, résolution), l'agent du ticket pour une réponse, une
-     * réouverture ou une clôture (même quand un responsable clôt : le demandeur n'est alors pas prévenu), personne pour
-     * une annulation. Jamais l'auteur de l'action.
+     * Qui prévenir, dans cet ordre : le demandeur, puis l'agent du ticket.
+     *  - prise, question, résolution : le demandeur ;
+     *  - réponse, réouverture : l'agent ;
+     *  - clôture : l'agent, et le demandeur quand c'est un autre que lui qui clôt ;
+     *  - annulation : personne.
+     * Jamais l'auteur de l'action, jamais deux fois la même personne.
      * Le handler d'email s'en sert aussi : la règle n'existe qu'ici.
+     *
+     * @return list<Member>
      */
-    public static function recipientOf(TicketEvent $line): ?Member
+    public static function recipientsOf(TicketEvent $line): array
     {
         $ticket = $line->getTicket();
-        $recipient = match ($line->getTransition()) {
-            TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESOLVE => $ticket->getRequester(),
-            TicketWorkflow::ANSWER, TicketWorkflow::REOPEN, TicketWorkflow::CLOSE => $ticket->getAgent(),
-            default => null,
+        $candidates = match ($line->getTransition()) {
+            TicketWorkflow::TAKE, TicketWorkflow::ASK, TicketWorkflow::RESOLVE => [$ticket->getRequester()],
+            TicketWorkflow::ANSWER, TicketWorkflow::REOPEN => [$ticket->getAgent()],
+            TicketWorkflow::CLOSE => [$ticket->getRequester(), $ticket->getAgent()],
+            default => [],
         };
 
-        return null === $recipient || $recipient->is($line->getActor()) ? null : $recipient;
+        $recipients = [];
+        foreach ($candidates as $candidate) {
+            if (null === $candidate || $candidate->is($line->getActor())) {
+                continue;
+            }
+            foreach ($recipients as $already) {
+                if ($already->is($candidate)) {
+                    continue 2;
+                }
+            }
+            $recipients[] = $candidate;
+        }
+
+        return $recipients;
     }
 }

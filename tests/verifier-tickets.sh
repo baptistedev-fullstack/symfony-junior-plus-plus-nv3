@@ -21,7 +21,8 @@
 #   3. un email à Alice dans Mailpit, un seul (deux lectures, à quelques secondes d'écart) ; le lien de l'email mène à la
 #      page du ticket ; ni l'agent ni l'auteur n'en reçoit ;
 #   4. Bob reçoit 404 sur le ticket d'Alice, comme sur un numéro qui n'existe pas ; un jeton faux est refusé ;
-#   5. précision, réponse, résolution et clôture, avec l'email attendu à chaque fois ;
+#   5. précision, réponse, résolution et clôture, avec l'email attendu à chaque fois ; puis une clôture par la
+#      responsable : le demandeur et l'agent reçoivent un email chacun, la responsable aucun ;
 #   6. un refus, puis la requête suivante servie par le même processus FrankenPHP (un seul worker) réussit ;
 #   7. worker arrêté pendant un changement d'état, puis relancé : l'email arrive ;
 #   8. Mailpit arrêté pendant un changement d'état : le changement réussit vite, et l'email part au retour.
@@ -511,6 +512,25 @@ relire_emails alice@example.com "$premier_ticket" 3 4
 relire_emails "$agent_email" "$premier_ticket" 2 0
 verifier "lignes d'historique du ticket $premier_ticket" 5 "$(sql "SELECT count(*) FROM ticket_event WHERE ticket_id = $premier_ticket")"
 verifier "état final du ticket $premier_ticket" closed "$(sql "SELECT status FROM ticket WHERE id = $premier_ticket")"
+verifier "messages restants dans la file" 0 "$(file_attente)"
+
+echo "== 5 bis. Une clôture par la responsable : le demandeur et l'agent, deux emails exactement =="
+emma="$dossier/emma"
+connecter "$emma" emma@example.com
+ouvrir "$alice" "Contrôle de clôture $(basename "$dossier")"
+ticket_cloture="$ticket"
+agir "$dossier/chloe1" "$ticket_cloture" take "" "En cours"
+agir "$dossier/chloe1" "$ticket_cloture" resolve "Poste réinstallé." "Résolu"
+attendre_email alice@example.com "$ticket_cloture" 2 60
+relire_emails alice@example.com "$ticket_cloture" 2 4
+compter_emails chloe@example.com "$ticket_cloture"
+verifier "emails de Chloé avant la clôture (l'auteur de la prise et de la résolution n'en reçoit pas)" 0 "$emails"
+agir "$emma" "$ticket_cloture" close "" "Clos"
+attendre_email alice@example.com "$ticket_cloture" 3 60
+attendre_email chloe@example.com "$ticket_cloture" 1 60
+relire_emails alice@example.com "$ticket_cloture" 3 4
+relire_emails chloe@example.com "$ticket_cloture" 1 0
+relire_emails emma@example.com "$ticket_cloture" 0 0
 verifier "messages restants dans la file" 0 "$(file_attente)"
 
 echo "== 6. Un refus, puis la requête suivante dans le même processus =="

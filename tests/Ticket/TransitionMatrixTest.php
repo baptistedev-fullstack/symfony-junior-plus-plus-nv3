@@ -109,9 +109,10 @@ class TransitionMatrixTest extends KernelTestCase
     public function testAnAllowedTransitionMovesTheTicketAndAForbiddenOneDoesNot(): void
     {
         $ticket = $this->ticketFor(TicketStatus::New, self::TICKET_AGENT);
-        // Une prise écrit l'agent et l'historique : l'auteur doit exister en base.
+        // Une prise écrit l'agent et l'historique, et prévient le demandeur par son identifiant : les deux doivent exister en base.
         $entityManager = static::getContainer()->get(EntityManagerInterface::class);
         $entityManager->persist($this->members[self::TICKET_AGENT]);
+        $entityManager->persist($this->members[self::REQUESTER]);
         $entityManager->flush();
         $this->workflow()->apply($ticket, 'take');
         $this->assertSame(TicketStatus::Open, $ticket->getStatus());
