@@ -41,7 +41,7 @@ $recipient = match ($line->getTransition()) {
 return null === $recipient || $recipient->is($line->getActor()) ? null : $recipient;
 ```
 
-Le demandeur est prévenu quand un agent agit (`take`, `ask`, `resolve`) ; l'agent quand le demandeur agit (`answer`, `reopen`, `close`) ; **personne** pour une annulation (`cancel`) ; et jamais l'auteur de l'action (un responsable qui clôture son propre ticket ne se prévient pas lui-même). La méthode est `static` : le notifieur l'utilise pour décider de mettre le message en file, et le handler d'email s'en sert pour savoir à qui écrire. La règle n'existe qu'à un endroit. Elle compare avec `Member::is()` ([fiche 3](03-gardes-et-voters.md)).
+Le demandeur est prévenu quand un agent agit (`take`, `ask`, `resolve`) ; l'agent du ticket pour `answer`, `reopen` et `close` ; **personne** pour une annulation (`cancel`) ; et jamais l'auteur de l'action. Le destinataire de `close` est donc toujours l'agent : quand c'est un responsable qui clôt, **le demandeur n'est pas prévenu** (voir [Le demandeur n'est pas prévenu d'une clôture](#le-demandeur-nest-pas-prévenu-dune-clôture)). La méthode est `static` : le notifieur l'utilise pour décider de mettre le message en file, et le handler d'email s'en sert pour savoir à qui écrire. La règle n'existe qu'à un endroit. Elle compare avec `Member::is()` ([fiche 3](03-gardes-et-voters.md)).
 
 ### Un message léger
 
@@ -91,7 +91,7 @@ Mesuré sur la pile Docker de ce projet, en arrêtant Mailpit (`docker compose s
 - le worker écrit « Sending for retry #1 using 10212 ms delay », puis « retry #2 using 27901 ms delay », avec l'erreur « Connection could not be established with host "mailer" » ;
 - après `docker compose start mailer`, l'email arrive à la tentative suivante : Mailpit contient un message pour le demandeur, et la table `messenger_messages` est vide.
 
-La file `failed` a sa propre stratégie (`max_retries: 1000000`, 60 s) : par défaut, un message rejoué depuis `failed` y serait supprimé après trois essais, et rejouer pendant une panne perdrait des emails. Elle n'est **pas signée** (pas de `sign: true`) : si elle l'était, après un changement d'`APP_SECRET`, Messenger refuserait la signature des messages gardés. Ils ne contiennent qu'un identifiant.
+La file `failed` a sa propre stratégie (`max_retries: 1000000`, 60 s) : par défaut, un message rejoué depuis `failed` y serait supprimé après trois essais, et rejouer pendant une panne perdrait des emails. Elle n'est **pas signée** (pas de `sign: true`) : si elle l'était, après un changement d'`APP_SECRET`, Messenger refuserait la signature des messages gardés. Le message d'origine ne porte qu'un identifiant, mais Messenger y ajoute un `ErrorDetailsStamp` (le texte de l'erreur), et ce texte peut citer l'adresse du destinataire : le serveur d'email peut écrire par exemple « Recipient address rejected » avec l'adresse (observé à la relecture avec un refus de ce genre, pas relevé dans les journaux de ce niveau). Ne pas signer `failed` est un choix, pas une garantie que la file ne contient rien de personnel.
 
 Pour la regarder : `php bin/console messenger:failed:show`, puis `messenger:failed:retry` ou `messenger:failed:remove`.
 
@@ -117,6 +117,12 @@ Symfony 8.2 ajoute aussi une option `rate_limiter` sur les transports du **Maile
 ### Un email peut partir deux fois
 
 **Déduit du code, non reproduit** : aucun worker n'a été tué pour l'essai. Messenger ne confirme (« acquitte ») un message **qu'après** que le handler a fini (`Worker::preAck()`, dans `symfony/messenger`). Entre l'envoi de l'email et l'acquittement, il y a un court instant. Si le worker est tué à ce moment (arrêt brutal du conteneur, panne de la machine, manque de mémoire), le message est resté « en cours de traitement » dans la table. Il est **livré de nouveau** quand son délai de reprise est écoulé : `redeliver_timeout`, 3 600 secondes par défaut pour le transport Doctrine (`Connection.php` du paquet `symfony/doctrine-messenger`). Le destinataire reçoit alors **deux fois** le même email. Le projet ne le traite pas : le correctif demanderait de noter, côté base, qu'un email a été envoyé.
+
+### Le demandeur n'est pas prévenu d'une clôture
+
+**Lu dans le code** (`TicketNotifier::recipientOf()`, voir plus haut). Pour `close`, le destinataire est toujours `$ticket->getAgent()`. Quand le **demandeur** clôt, l'agent est prévenu. Quand un **responsable** clôt (la règle du voter l'y autorise : demandeur ou responsable), c'est encore l'agent qui est le destinataire : **le demandeur n'est pas prévenu** que son ticket a été clos par un autre. Si le responsable est lui-même l'agent du ticket, personne n'est prévenu (jamais l'auteur de l'action).
+
+Il y a une limite voisine, lue dans la définition du workflow : `closed` n'a aucune transition de sortie. **Un ticket clos ne peut pas être rouvert**, même par le demandeur qui ne voulait pas qu'on le clôt ; `reopen` ne part que de `resolved`.
 
 ### Aucun email à l'ouverture
 

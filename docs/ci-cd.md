@@ -10,7 +10,7 @@ docker  ─┘
 
 `quality` et `docker` tournent en parallèle. `publish` n'existe que sur `main`, et seulement si les deux sont verts (`needs: [quality, docker]`).
 
-**Ce qui a été essayé ici.** La CI elle-même n'a pas tourné : ce niveau n'a pas encore de dépôt GitHub. Chaque commande de chaque étape a en revanche été lancée **à la main**, dans le conteneur `app` du développement, avec les mêmes arguments que ceux du fichier : le tableau ci-dessous donne ce qui a été vu. Un runner GitHub installe PHP par `setup-php` et non par l'image Docker : les versions d'extensions peuvent y différer.
+**Ce qui a été essayé ici.** Avant la première publication, chaque commande de chaque étape a été lancée **à la main**, dans le conteneur `app` du développement, avec les mêmes arguments que ceux du fichier : le tableau ci-dessous donne ce qui a été vu. Un runner GitHub installe PHP par `setup-php` et non par l'image Docker : les versions d'extensions peuvent y différer.
 
 ## Le job `quality` : le code
 

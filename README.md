@@ -34,7 +34,9 @@ docker compose up -d --wait worker
 
 **L'ordre compte.** Le worker, qui envoie les emails, lit la table `messenger_messages`, créée par la migration : sans elle, il s'arrête et `up --wait` échoue. D'où : la base, le site et Mailpit ; les migrations ; les données de démonstration ; **puis** le worker. L'explication est dans [docs/docker.md](docs/docker.md#lordre-de-démarrage).
 
-L'application répond sur <http://localhost:8080>. Cette adresse n'est accessible que depuis votre machine. Connectez-vous avec l'un des comptes ci-dessous.
+L'application répond sur <http://127.0.0.1:8080>. Utilisez cette adresse exacte et pas `localhost` : les liens des emails la contiennent, et le cookie de session ne suit pas de `localhost` vers `127.0.0.1` (déduit du fonctionnement des cookies, non essayé). Elle n'est accessible que depuis votre machine. Connectez-vous avec l'un des comptes ci-dessous.
+
+**Sous Linux** (déduit, non essayé : cette documentation a été écrite sous macOS). Le service `app` tourne en `root` avec le dépôt monté dans `/app`, et `vendor/` et `var/` y sont des volumes anonymes ([compose.override.yaml](compose.override.yaml)). Docker peut alors créer ces deux dossiers dans votre copie du dépôt avec `root` pour propriétaire, ce qui gênerait un `composer install` lancé ensuite sur votre machine. Si cela arrive, rendez-les à votre utilisateur (`sudo chown -R "$USER" vendor var`) ou choisissez l'une ou l'autre façon de démarrer, pas les deux dans le même dépôt.
 
 Les emails ne partent pas vraiment : Mailpit les reçoit. Son interface écoute sur un port choisi par Docker :
 
@@ -169,6 +171,9 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 - **Un double clic sur « Envoyer » à l'ouverture peut créer deux tickets.** Le verrou protège les changements d'état d'un ticket qui existe, pas sa création. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-double-clic-à-louverture).
 - **Le commentaire tapé est perdu après un refus** (ticket changé entre-temps, texte refusé par le serveur, jeton expiré) : la page recharge sans lui. Voir [la fiche 5](docs/formations/05-transaction-et-verrou.md#le-commentaire-tapé-et-un-refus).
 - **Aucun email n'est envoyé à l'ouverture d'un ticket** : il n'y a pas de transition, donc personne n'est prévenu qu'une demande attend un agent. Voir [la fiche 7](docs/formations/07-notifications.md#aucun-email-à-louverture).
+
+- **Un ticket en attente ne sort de cet état que par la réponse du demandeur** ; ni l'agent ni un responsable ne peuvent le relancer, le résoudre ou le clore. Lu dans le code, voir [la fiche 1](docs/formations/01-machine-a-etats.md#un-ticket-en-attente-ne-se-relance-pas).
+- **Quand un responsable clôt un ticket, le demandeur n'est pas prévenu** : l'email va à l'agent. Et un ticket clos ne peut pas être rouvert (`reopen` ne part que de `resolved`). Voir [la fiche 7](docs/formations/07-notifications.md#le-demandeur-nest-pas-prévenu-dune-clôture).
 
 **L'historique :**
 

@@ -303,7 +303,7 @@ final class DocsConsistencyTest extends KernelTestCase
         self::assertStringContainsString('${APP_PORT:-8080}', $compose['services']['app']['ports'][0]);
 
         $readme = $this->read('README.md');
-        self::assertStringContainsString('http://localhost:8080', $readme);
+        self::assertStringContainsString('http://127.0.0.1:8080', $readme);
 
         foreach ($this->markdownFiles() as $file) {
             preg_match_all('/docker compose (?:exec(?: -T)?|port|logs|stop|start|restart) ([a-z]+)/', $this->contents($file), $used);

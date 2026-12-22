@@ -125,6 +125,10 @@ $workflow->apply($ticket, 'inconnue');                 // lève UndefinedTransit
 
 Une transition qui n'existe pas lève `UndefinedTransitionException` : c'est une erreur de programmation, le projet ne l'attrape jamais. Une transition qui existe mais n'est pas possible lève `NotEnabledTransitionException`, et `buildTransitionBlockerList()` en donne les raisons. Quand c'est l'**état** qui bloque, la raison porte le code `TransitionBlocker::BLOCKED_BY_MARKING` et un message en anglais ; le projet ne l'affiche jamais et le remplace par une phrase française ([fiche 3](03-gardes-et-voters.md)).
 
+### Un ticket en attente ne se relance pas
+
+**Lu dans le code** (`TicketWorkflow` et `TicketVoter`). Depuis `waiting`, la seule transition est `answer`, réservée au demandeur. Un ticket en attente ne sort donc de cet état que par la réponse du demandeur : ni l'agent ni un responsable ne peuvent le relancer, le résoudre ou le clore (`resolve` part de `open`, `close` part de `resolved`). Si le demandeur ne répond jamais, le ticket reste en attente. Ce niveau n'a ni délai, ni relance automatique.
+
 ## À essayer
 
 1. Affichez le diagramme : `php bin/console workflow:dump ticket --dump-format=mermaid` (avec Docker, ajoutez `docker compose exec app` devant). Comparez-le à [docs/diagramme.md](../diagramme.md).
