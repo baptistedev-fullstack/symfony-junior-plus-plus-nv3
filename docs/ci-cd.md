@@ -26,7 +26,7 @@ docker  ─┘
 | Base de test | `doctrine:database:create --env=test --if-not-exists`, puis `doctrine:migrations:migrate --env=test --no-interaction` | la base `app_test` | créée, migrée |
 | Schéma | `php bin/console doctrine:schema:validate --env=test` | un écart entre les entités et la vraie base | « in sync » |
 | Tests | `php bin/phpunit --coverage-clover var/coverage/clover.xml` | tout ce qui précède dans la [fiche 8](formations/08-tester-un-processus.md) | tous verts, sans avertissement ni dépréciation (603 tests) |
-| Seuil | `php tests/verifier-couverture.php var/coverage/clover.xml 90` | une couverture sous 90 % | 408 lignes couvertes sur 433, soit 94,23 %. Mesuré dans une image `php:8.5-cli` avec le `php.ini` de production et `zend.assertions=1`, c'est-à-dire la configuration de la CI ; pas encore relevé sur le runner GitHub pour ce niveau de code |
+| Seuil | `php tests/verifier-couverture.php var/coverage/clover.xml 90` | une couverture sous 90 % | 407 lignes couvertes sur 433, soit 94,00 %, relevé sur le runner GitHub le 2026-12-22 ; dans le conteneur : 408 lignes, soit 94,23 % |
 | Audit | `composer audit` | une faille connue dans une dépendance | « No security vulnerability advisories found. » |
 
 Quelques choix à lire dans le fichier :
