@@ -210,7 +210,7 @@ Elles sont assumées à ce niveau. Chacune renvoie à l'endroit où elle est exp
 ## Navigation dans le parcours
 
 - Niveau précédent : [symfony-junior-plus-plus-nv2](https://github.com/baptistedev-fullstack/symfony-junior-plus-plus-nv2), un agrégateur météo qui appelle d'autres API.
-- Niveau suivant : `symfony-junior-plus-plus-nv4` (à venir).
+- Niveau suivant : [symfony-junior-plus-plus-nv4](https://github.com/baptistedev-fullstack/symfony-junior-plus-plus-nv4).
 
 ## Licence
 
