@@ -107,6 +107,7 @@ Il n'y a **pas** de fichier `workflow.yaml` : le workflow est déclaré par des 
 | [tests/verifier-tickets.sh](../tests/verifier-tickets.sh), [tests/compose.prod.yaml](../tests/compose.prod.yaml) | Le parcours complet sur l'image, en mode production : [ci-cd.md](ci-cd.md) |
 | [tests/verifier-couverture.php](../tests/verifier-couverture.php) | Contrôle le seuil de couverture ([ci-cd.md](ci-cd.md)) |
 | [tests/bootstrap.php](../tests/bootstrap.php), [tests/object-manager.php](../tests/object-manager.php) | Le démarrage des tests ; le chargeur de PHPStan |
+| [tests/TrustedHostsTest.php](../tests/TrustedHostsTest.php) | Un hôte inconnu est refusé, les deux noms locaux sont acceptés |
 
 ## `docs/` et `.github/`
 
