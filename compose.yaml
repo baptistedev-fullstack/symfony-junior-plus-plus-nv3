@@ -50,8 +50,8 @@ services:
 
 ###> symfony/mailer ###
   mailer:
-    # Épinglée par digest (l'index multi-architecture) ; l'étiquette est axllent/mailpit:v1.35.1.
-    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    # Épinglée par digest (l'index multi-architecture) ; l'étiquette est axllent/mailpit:v1.35.2.
+    image: axllent/mailpit@sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88
     # Ports publiés sur 127.0.0.1 seulement, choisis librement par Docker : `docker compose port mailer 8025` donne l'adresse
     # de l'interface et de l'API. Docker en choisit un autre à chaque redémarrage du service.
     # Jamais 1025 ni 8025 : ce sont les ports du Mailpit d'un autre projet.
@@ -66,7 +66,7 @@ services:
 ###> doctrine/doctrine-bundle ###
   database:
     # Épinglée par digest (l'index multi-architecture) ; l'étiquette est postgres:16-alpine.
-    image: postgres@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416
+    image: postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       # You should definitely change the password in production
