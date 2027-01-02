@@ -17,6 +17,8 @@ La CI demande PHP `8.5` : elle reçoit la dernière version disponible de cette 
 
 **Un paquet du système n'a pas de version figée : `linux-libc-dev`.** Il vient de l'image de base et contient des fichiers du noyau Linux, utiles à la compilation. Des failles y ont été corrigées après la construction de cette image. Le `Dockerfile` installe donc la version la plus récente, celle du jour de la construction. La ligne est à retirer quand une image de base plus récente contient la correction.
 
+**Des failles connues restent dans l'image de PostgreSQL.** Relevé du 2 janvier 2027, avec Trivy : des failles graves y sont signalées, alors que c'est la version la plus récente de cette image. Pour PostgreSQL, presque toutes viennent de `gosu`, un petit outil qui ne sert qu'au démarrage. Il faut attendre que leurs auteurs publient une image corrigée, puis la mettre à jour ici.
+
 ## Images épinglées par digest
 
 Une étiquette comme `postgres:16-alpine` peut être repoussée par ses auteurs : le même nom donnerait alors une autre image. Un **digest** (`sha256:…`) désigne une image précise, et ne bouge pas. Trois images sont épinglées ; ce tableau donne le début de chaque digest, et le fichier le reste :
@@ -24,8 +26,8 @@ Une étiquette comme `postgres:16-alpine` peut être repoussée par ses auteurs 
 | Image | Début du digest | Étiquette d'origine | Où |
 |---|---|---|---|
 | FrankenPHP (base de l'application et du worker) | `844173728f93` | `dunglas/frankenphp:1.14.3-php8.5.14-trixie` | [Dockerfile](../Dockerfile) |
-| PostgreSQL | `20edbde7749f` | `postgres:16-alpine` | [compose.yaml](../compose.yaml) et [ci.yml](../.github/workflows/ci.yml) (le service de la CI est le même) |
-| Mailpit | `1f1a10999bb1` | `axllent/mailpit:v1.35.1` | [compose.yaml](../compose.yaml) |
+| PostgreSQL | `e7642ac3e515` | `postgres:16-alpine` | [compose.yaml](../compose.yaml) et [ci.yml](../.github/workflows/ci.yml) (le service de la CI est le même) |
+| Mailpit | `6193f8a6c9c0` | `axllent/mailpit:v1.35.2` | [compose.yaml](../compose.yaml) |
 
 Le digest est celui de l'**index multi-architecture** : Docker en tire l'image qui convient à la machine (Apple Silicon ou Intel).
 
@@ -55,26 +57,26 @@ Une chose ancienne, pour ne pas la confondre avec les nouveautés : l'option `ra
 | `doctrine/doctrine-bundle` | 3.4.2 | Doctrine dans Symfony : la connexion et les services |
 | `doctrine/doctrine-migrations-bundle` | 4.0.1 | Les migrations ([base-de-donnees.md](base-de-donnees.md)) |
 | `doctrine/orm` | 3.8.0 | Les entités et le verrou de ligne ([fiche 5](formations/05-transaction-et-verrou.md)) |
-| `symfony/asset` | v8.2.2 | `asset()` dans Twig, pour la feuille de style |
-| `symfony/clock` | v8.2.0 | L'heure injectée, donc simulable en test |
-| `symfony/console` | v8.2.2 | `bin/console` |
-| `symfony/doctrine-messenger` | v8.2.2 | La file Messenger dans la table `messenger_messages` ([fiche 7](formations/07-notifications.md)) |
-| `symfony/dotenv` | v8.2.2 | La lecture de `.env` |
+| `symfony/asset` | v8.2.3 | `asset()` dans Twig, pour la feuille de style |
+| `symfony/clock` | v8.2.3 | L'heure injectée, donc simulable en test |
+| `symfony/console` | v8.2.3 | `bin/console` |
+| `symfony/doctrine-messenger` | v8.2.3 | La file Messenger dans la table `messenger_messages` ([fiche 7](formations/07-notifications.md)) |
+| `symfony/dotenv` | v8.2.3 | La lecture de `.env` |
 | `symfony/flex` | v2.12.0 | Les recettes à l'installation d'un paquet |
-| `symfony/form` | v8.2.2 | Les formulaires d'ouverture et d'action |
-| `symfony/framework-bundle` | v8.2.2 | Le noyau du framework |
-| `symfony/lock` | v8.2.1 | Le verrou du limiteur d'envoi des emails |
-| `symfony/mailer` | v8.2.2 | L'envoi des emails |
-| `symfony/messenger` | v8.2.2 | La file, le worker, les nouvelles tentatives |
-| `symfony/rate-limiter` | v8.2.1 | La limite d'envoi des emails, et `login_throttling` |
+| `symfony/form` | v8.2.3 | Les formulaires d'ouverture et d'action |
+| `symfony/framework-bundle` | v8.2.3 | Le noyau du framework |
+| `symfony/lock` | v8.2.3 | Le verrou du limiteur d'envoi des emails |
+| `symfony/mailer` | v8.2.3 | L'envoi des emails |
+| `symfony/messenger` | v8.2.3 | La file, le worker, les nouvelles tentatives |
+| `symfony/rate-limiter` | v8.2.3 | La limite d'envoi des emails, et `login_throttling` |
 | `symfony/runtime` | v8.2.1 | Le lancement de l'application, dont le mode worker de FrankenPHP |
-| `symfony/security-bundle` | v8.2.2 | La connexion, les rôles et le voter ([fiche 3](formations/03-gardes-et-voters.md)) |
-| `symfony/translation` | v8.2.2 | Les messages de sécurité en français |
-| `symfony/twig-bundle` | v8.2.1 | Les gabarits |
-| `symfony/uid` | v8.2.1 | L'identifiant UUID v7 des lignes d'historique ([fiche 6](formations/06-journal-d-audit.md)) |
-| `symfony/validator` | v8.2.2 | Les contraintes des formulaires |
-| `symfony/workflow` | v8.2.2 | La machine à états ([fiches 1 et 2](formations/01-machine-a-etats.md)) |
-| `symfony/yaml` | v8.2.2 | La lecture des fichiers de configuration |
+| `symfony/security-bundle` | v8.2.3 | La connexion, les rôles et le voter ([fiche 3](formations/03-gardes-et-voters.md)) |
+| `symfony/translation` | v8.2.3 | Les messages de sécurité en français |
+| `symfony/twig-bundle` | v8.2.3 | Les gabarits |
+| `symfony/uid` | v8.2.3 | L'identifiant UUID v7 des lignes d'historique ([fiche 6](formations/06-journal-d-audit.md)) |
+| `symfony/validator` | v8.2.3 | Les contraintes des formulaires |
+| `symfony/workflow` | v8.2.3 | La machine à états ([fiches 1 et 2](formations/01-machine-a-etats.md)) |
+| `symfony/yaml` | v8.2.3 | La lecture des fichiers de configuration |
 | `twig/extra-bundle` | v3.32.0 | Les extensions de Twig regroupées |
 | `twig/intl-extra` | v3.32.0 | Les filtres de format des dates, en français |
 
@@ -86,17 +88,17 @@ Une chose ancienne, pour ne pas la confondre avec les nouveautés : l'option `ra
 |---|---|---|
 | `dama/doctrine-test-bundle` | v8.8.0 | Chaque test s'exécute dans une transaction annulée à la fin |
 | `doctrine/doctrine-fixtures-bundle` | 4.3.1 | Les données de démonstration |
-| `friendsofphp/php-cs-fixer` | v3.95.33 | Le style du code |
+| `friendsofphp/php-cs-fixer` | v3.96.2 | Le style du code |
 | `phpstan/extension-installer` | 1.4.4 | Branche les extensions de PHPStan toutes seules |
 | `phpstan/phpstan` | 2.4.1 | L'analyse statique |
 | `phpstan/phpstan-doctrine` | 2.1.10 | PHPStan qui comprend les entités et les requêtes |
 | `phpstan/phpstan-symfony` | 2.1.3 | PHPStan qui comprend le conteneur de Symfony |
-| `phpunit/phpunit` | 13.5.4 | Les tests |
-| `symfony/browser-kit` | v8.2.2 | Le client de test (`createClient()`) |
-| `symfony/css-selector` | v8.2.1 | Les sélecteurs CSS du crawler dans les tests de pages |
+| `phpunit/phpunit` | 13.5.7 | Les tests |
+| `symfony/browser-kit` | v8.2.3 | Le client de test (`createClient()`) |
+| `symfony/css-selector` | v8.2.3 | Les sélecteurs CSS du crawler dans les tests de pages |
 | `symfony/maker-bundle` | 1.68.0 | `make:user`, `make:entity`, `make:voter`, `make:controller`, `make:migration` |
 | `symfony/phpunit-bridge` | v8.2.1 | L'extension PHPUnit de Symfony (horloge simulée) |
-| `symfony/process` | v8.2.2 | Le test de concurrence lance de vrais processus PHP |
+| `symfony/process` | v8.2.3 | Le test de concurrence lance de vrais processus PHP |
 
 ## Comment le projet a été créé
 
